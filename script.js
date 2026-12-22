@@ -95,12 +95,25 @@
     const next = Q.find(q => !S.done[q.id]);
     app.innerHTML = `
     <section class="hero">
+      <img class="hlogo" src="logo.png" alt="">
       <div>
+        <span class="badge"><img src="logo.png" alt="">CAP-EDU · Giáo viên: Ms. Lan Anh</span>
         <h1>Luyện phỏng vấn thực tập Đan Mạch</h1>
         <p class="lead">Ngân hàng ${Q.length} câu hỏi cho sinh viên thú y – nông nghiệp, trình độ A2: câu trả lời mẫu theo hồ sơ của em, nghe đọc câu hỏi, ghi âm câu trả lời, phỏng vấn thử có đồng hồ.</p>
         <div class="row"><a class="btn n" href="#modules">Bắt đầu luyện</a><a class="btn" href="#mock" style="background:#fff">Phỏng vấn thử / Kiểm tra</a></div>
       </div>
       <div class="ring" style="--p:${p}%"><div><span><b>${p}%</b><small>${d}/${Q.length} câu đã luyện</small></span></div></div>
+    </section>
+    <section class="teacher">
+      <div class="tav"><span>LA</span><img src="teacher.jpg" alt="Ms. Lan Anh" onerror="this.remove()"></div>
+      <div class="tinfo">
+        <span class="tkick">Giáo viên phụ trách khóa học</span>
+        <h2 class="tname">Ms. Lan Anh</h2>
+        <p class="tfull">Dương Thị Lan Anh</p>
+        <p class="trole">Giáo viên ôn phỏng vấn Đại sứ quán Đan Mạch · Chuyên sâu KET/PET Cambridge</p>
+        <div class="tchips"><span>Khóa luyện phỏng vấn 4 buổi</span><span>Chữa từng câu, từng từ</span><span>Đề thi thử sát thực tế</span><span>Đồng hành đến ngày phỏng vấn</span></div>
+        <p class="tquote">“Trả lời ngắn, đúng sự thật, khớp hồ sơ – tự tin nhìn camera. Cô đồng hành cùng các em đến ngày phỏng vấn.”</p>
+      </div>
     </section>
     ${S.profile.fullName ? '' : `<div class="warn"><b>Bước 1:</b> vào <a href="#profile">Hồ sơ của em</a> điền tên trường, hợp đồng, bảng điểm. Câu trả lời mẫu sẽ tự điền đúng thông tin của em.</div>`}
     <div class="stats">
