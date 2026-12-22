@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Trang giáo viên – Luyện phỏng vấn Đan Mạch</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+.pin{font-size:72px;font-weight:800;letter-spacing:10px;color:var(--red);font-variant-numeric:tabular-nums;line-height:1}
+.codebig{font-size:44px;font-weight:800;color:var(--navy)}
+.sc td,.sc th{vertical-align:top}
+.sc select,.sc input{width:100%;font:inherit;padding:6px;border:1px solid var(--line);border-radius:8px}
+.big{font-size:28px;font-weight:800}
+@media print{header,footer,.noprint{display:none!important}.qbox{box-shadow:none;border:1px solid #999}}
+</style>
+</head>
+<body>
+<header class="top">
+  <a href="index.html" class="brand"><span class="flag" aria-hidden="true"></span><span><b>TRANG GIÁO VIÊN</b><small>Luyện phỏng vấn thực tập Đan Mạch</small></span></a>
+  <nav id="nav" class="hide">
+    <a href="#open">Mở bài thi</a>
+    <a href="#score">Phiếu chấm</a>
+    <a href="#results">Kết quả</a>
+    <a href="#" id="logout">Đăng xuất</a>
+  </nav>
+</header>
+<main id="app" tabindex="-1"></main>
+<footer class="foot"><p>Trang dành cho giáo viên: Dương Thị Lan Anh – giáo viên ôn phỏng vấn Đại sứ quán Đan Mạch. Không gửi link và mã giáo viên cho học viên.</p></footer>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script src="tests.js"></script>
+<script>
+(function () {
+  const { esc, slot, pinFor, slotEnd } = COMMON;
+  const $ = s => document.querySelector(s);
+  const app = $('#app');
+  const SK = 'dk_teacher_scores_v1';
+  const hhmm = d => d.toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+
+  function login() {
+    $('#nav').classList.add('hide');
+    app.innerHTML = `<div class="qbox" style="max-width:460px;margin:40px auto">
+      <h1 style="margin-top:0">Đăng nhập giáo viên</h1>
+      <div class="form" style="grid-template-columns:1fr"><div><label for="tc">Mã giáo viên</label><input id="tc" type="password" autocomplete="off"></div></div>
+      <p id="err" style="color:#b42318;font-weight:700"></p><button class="btn p" id="go">Vào trang giáo viên</button></div>`;
+    const go = () => { if ($('#tc').value.trim().toLowerCase() === CONFIG.TEACHER_CODE) { sessionStorage.setItem('dk_t', '1'); route(); } else $('#err').textContent = 'Mã giáo viên không đúng.'; };
+    $('#go').onclick = go; $('#tc').onkeydown = e => { if (e.key === 'Enter') go(); };
+  }
+  $('#logout').onclick = e => { e.preventDefault(); sessionStorage.removeItem('dk_t'); login(); };
+
+  function route() {
+    if (!sessionStorage.getItem('dk_t')) return login();
+    $('#nav').classList.remove('hide');
+    const h = (location.hash || '#open').slice(1);
+    document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + h.split('-')[0]));
+    if (h.startsWith('score')) score(h.split('-')[1]); else if (h === 'results') results(); else openTest();
+    scrollTo(0, 0);
+  }
+  addEventListener('hashchange', route);
+
+  /* ----- Mở bài thi: chọn đề, hiện mã PIN ----- */
+  let pick = 1, timer = null;
+  function openTest() {
+    clearInterval(timer);
+    const T = TESTS.find(t => t.code === pick);
+    const s = slot(), pin = pinFor(String(pick), s);
+    app.innerHTML = `<h1>Mở bài thi</h1>
+      <p class="lead">Chọn đề, đọc <b>mã bài thi</b> và <b>mã PIN</b> cho học viên. Học viên vào mục <b>Phỏng vấn thử → Bài kiểm tra theo mã đề</b> trên trang học viên.</p>
+      <div class="row noprint">${TESTS.map(t => `<button class="btn ${t.code === pick ? 'n' : ''}" data-c="${t.code}">Đề ${t.code}</button>`).join('')}</div>
+      <div class="grid" style="margin-top:16px">
+        <div class="qbox"><small>MÃ BÀI THI</small><div class="codebig">${pick}</div></div>
+        <div class="qbox"><small>MÃ PIN</small><div class="pin">${pin}</div><small>Dùng được đến ít nhất ${hhmm(slotEnd(s + 1))}. Sau đó trang tự đổi PIN.</small></div>
+      </div>
+      <div class="note noprint">Mã PIN đổi theo khung ${CONFIG.OPEN_HOURS} giờ. Muốn <b>đóng bài thi sớm</b>: đổi <code>PIN_SECRET</code> trong <code>config.js</code> rồi tải lên lại – mọi mã PIN cũ hết hiệu lực ngay.</div>
+      <div class="row noprint" style="margin-top:12px"><a class="btn p" href="#score-${pick}">Mở phiếu chấm đề ${pick}</a><button class="btn" onclick="print()">In đề này</button></div>
+      <h2>Nội dung đề ${pick} (${T.sections.reduce((a, x) => a + x.q.length, 0)} câu)</h2>
+      ${T.sections.map(sec => `<div class="qbox" style="margin:10px 0"><b>${sec.k}. ${esc(sec.vi)} – ${esc(sec.en)}</b><ol>${sec.q.map(q => `<li>${esc(q)}</li>`).join('')}</ol></div>`).join('')}`;
+    app.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { pick = +b.dataset.c; openTest(); });
+    timer = setInterval(() => { if (slot() !== s && location.hash.replace('#', '') !== 'results' && !location.hash.startsWith('#score')) openTest(); }, 30000);
+  }
+
+  /* ----- Phiếu chấm: mỗi câu Đạt / Một phần / Chưa đạt → % nói đúng ----- */
+  const ST = [['', '–'], ['v', 'Đạt (1)'], ['h', 'Một phần (0,5)'], ['x', 'Chưa đạt (0)'], ['n', 'Không hỏi']];
+  const loadS = () => { try { return JSON.parse(localStorage.getItem(SK) || '[]'); } catch (e) { return []; } };
+  function score(code) {
+    clearInterval(timer);
+    code = +code || pick;
+    const T = TESTS.find(t => t.code === code);
+    const qs = []; T.sections.forEach(s => s.q.forEach(q => qs.push({ sec: s.k, q })));
+    app.innerHTML = `<h1>Phiếu chấm – Đề ${code}</h1>
+      <p class="lead">Nghe bản ghi âm theo mốc thời gian học viên gửi. Mỗi câu chọn Đạt / Một phần / Chưa đạt. Câu không hỏi chọn "Không hỏi" – không tính vào điểm.</p>
+      <div class="form"><div><label>Học viên</label><input id="sn"></div><div><label>Nhóm</label><input id="sg"></div>
+      <div><label>Camera</label><select id="cam"><option>Mở cam cả buổi</option><option>Tắt cam giữa chừng</option><option>Tắt cam</option></select></div>
+      <div><label>Rời trang (theo báo cáo)</label><input id="lv" placeholder="0"></div></div>
+      <div class="scroll" style="margin-top:12px"><table class="sc"><tr><th>#</th><th>Câu hỏi</th><th style="width:170px">Kết quả</th><th>Học viên nói / cần sửa</th></tr>
+      ${qs.map((x, i) => `<tr><td>${i + 1}<br><small>${x.sec}</small></td><td>${esc(x.q)}</td><td><select data-i="${i}">${ST.map(o => `<option value="${o[0]}">${o[1]}</option>`).join('')}</select></td><td><input data-n="${i}"></td></tr>`).join('')}</table></div>
+      <div class="qbox" style="margin-top:14px"><div class="row" style="justify-content:space-between"><span>Mức độ hoàn thành: <span class="big" id="pc">–</span></span><span id="cnt"></span></div>
+      <label for="cm" style="display:block;margin-top:10px;font-weight:700">Nhận xét của giáo viên</label><textarea id="cm" placeholder="Điểm mạnh, câu cần sửa, việc cần luyện tiếp…"></textarea></div>
+      <div class="row noprint" style="margin-top:12px"><button class="btn p" id="sv">Lưu kết quả</button><button class="btn" id="cp">Sao chép để gửi Zalo</button><button class="btn" onclick="print()">In phiếu</button><span id="msg"></span></div>`;
+    const calc = () => { let a = 0, n = 0, c = { v: 0, h: 0, x: 0 }; app.querySelectorAll('[data-i]').forEach(s => { const v = s.value; if (v === 'v') { a += 1; n++; c.v++; } if (v === 'h') { a += .5; n++; c.h++; } if (v === 'x') { n++; c.x++; } }); const p = n ? Math.round(a / n * 100) : null; $('#pc').textContent = p == null ? '–' : p + '%'; $('#cnt').textContent = `Đạt ${c.v} · Một phần ${c.h} · Chưa đạt ${c.x}`; return { p, c }; };
+    app.querySelectorAll('[data-i]').forEach(s => s.onchange = calc);
+    const text = () => { const r = calc(); const fix = qs.map((x, i) => ({ i, st: app.querySelector(`[data-i="${i}"]`).value, n: app.querySelector(`[data-n="${i}"]`).value.trim() })).filter(o => o.st === 'x' || o.st === 'h' || o.n);
+      return `KẾT QUẢ BÀI KIỂM TRA – ĐỀ ${code}\nHọc viên: ${$('#sn').value}\nMức độ hoàn thành: ${r.p == null ? '–' : r.p + '%'} (Đạt ${r.c.v} · Một phần ${r.c.h} · Chưa đạt ${r.c.x})\n\nCâu cần sửa:\n${fix.map(o => `${o.i + 1}. ${qs[o.i].q}${o.n ? ' – ' + o.n : ''}`).join('\n') || 'Không có'}\n\nNhận xét: ${$('#cm').value}\n\nGiáo viên: ${CONFIG.TEACHER_NAME}`; };
+    $('#cp').onclick = () => navigator.clipboard.writeText(text()).then(() => $('#msg').textContent = 'Đã sao chép ✓');
+    $('#sv').onclick = () => { const r = calc(); const L = loadS(); L.push({ date: new Date().toLocaleString('vi-VN'), code, name: $('#sn').value, group: $('#sg').value, cam: $('#cam').value, leaves: $('#lv').value, pct: r.p, v: r.c.v, h: r.c.h, x: r.c.x, note: $('#cm').value }); localStorage.setItem(SK, JSON.stringify(L)); $('#msg').textContent = 'Đã lưu ✓ (xem ở mục Kết quả)'; };
+  }
+
+  /* ----- Kết quả đã chấm trên máy này + link Google Sheet ----- */
+  function results() {
+    clearInterval(timer);
+    const L = loadS();
+    app.innerHTML = `<h1>Kết quả</h1>
+      ${CONFIG.SHEET_VIEW ? `<p><a class="btn n" href="${esc(CONFIG.SHEET_VIEW)}" target="_blank" rel="noopener">Mở Google Sheet bài nộp của học viên</a></p>` : `<div class="note">Chưa kết nối Google Sheet. Học viên sẽ tải file ghi âm và gửi qua Zalo. Cách kết nối: xem README, mục 3.</div>`}
+      <h2>Bài đã chấm trên máy này (${L.length})</h2>
+      ${L.length ? `<div class="scroll"><table><tr><th>Ngày</th><th>Đề</th><th>Học viên</th><th>Nhóm</th><th>%</th><th>Camera</th><th>Rời trang</th><th>Nhận xét</th></tr>${L.map(r => `<tr><td>${esc(r.date)}</td><td>${r.code}</td><td>${esc(r.name)}</td><td>${esc(r.group)}</td><td><b>${r.pct == null ? '–' : r.pct + '%'}</b></td><td>${esc(r.cam)}</td><td>${esc(r.leaves)}</td><td>${esc(r.note)}</td></tr>`).join('')}</table></div>
+      <p class="row"><button class="btn p" id="csv">Tải file Excel (CSV)</button><button class="btn" id="clr">Xóa danh sách</button></p>` : '<p>Chưa có bài nào.</p>'}`;
+    if ($('#csv')) $('#csv').onclick = () => { const rows = [['Ngày', 'Đề', 'Học viên', 'Nhóm', '% hoàn thành', 'Đạt', 'Một phần', 'Chưa đạt', 'Camera', 'Rời trang', 'Nhận xét']].concat(L.map(r => [r.date, r.code, r.name, r.group, r.pct, r.v, r.h, r.x, r.cam, r.leaves, r.note])); const csv = '\ufeff' + rows.map(r => r.map(c => '"' + String(c == null ? '' : c).replace(/"/g, '""') + '"').join(',')).join('\r\n'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'Ket_qua_kiem_tra_PV_Dan_Mach.csv'; a.click(); };
+    if ($('#clr')) $('#clr').onclick = () => { if (confirm('Xóa toàn bộ danh sách đã chấm trên máy này?')) { localStorage.removeItem(SK); results(); } };
+  }
+  route();
+})();
+</script>
+</body>
+</html>
