@@ -1,12 +1,10 @@
-/* LỘ TRÌNH 4 BUỔI – cô sửa ngày, nội dung, bài tập ở đây */
+/* LỘ TRÌNH 4 BUỔI – dùng chung cho mọi khóa, không ghi ngày. Cô sửa nội dung, bài tập ở đây */
 window.COURSE = {
-  groups: {
-    '1': { name: 'Nhóm 1', dates: ['2026-12-15', '2026-12-17', '2026-12-19', '2026-12-21'], due: ['2026-12-17', '2026-12-19', '2026-12-21', '2026-12-23'] },
-    '2': { name: 'Nhóm 2', dates: ['2026-12-22', '2026-12-24', '2026-12-26', '2026-12-28'], due: ['2026-12-24', '2026-12-26', '2026-12-28', '2026-12-30'] }
-  },
   time: '20h45 – 22h45 · Zoom',
-  dueTime: '20:45',
-  rules: 'Tham gia 100% · Nộp bài trước 20h45 ngày hạn – bài quá hạn cô không chữa · Tài liệu bảo mật nội bộ, không chia sẻ cho bất kỳ ai.',
+  dueRule: 'Học buổi nào → nộp BTVN trước 20h45 hôm học buổi sau',
+  dueShort: 'trước 20h45 hôm học buổi sau',
+  lastDue: 'trước 20h45, 2 ngày sau Buổi 4 (hoặc theo hẹn của cô)',
+  rules: 'Tham gia 100% · Nộp BTVN trước 20h45 hôm học buổi sau – bài quá hạn cô không chữa · Tài liệu bảo mật nội bộ, không chia sẻ cho bất kỳ ai.',
   sessions: [
     {
       n: 1, title: 'Thông tin cá nhân, đời sống, trường & học online',

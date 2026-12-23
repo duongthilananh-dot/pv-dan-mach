@@ -7,8 +7,8 @@
 
   /* ---------- Lưu tiến độ ---------- */
   function load() {
-    try { return Object.assign({ profile: {}, done: {}, fav: {}, ans: {}, vLearn: {}, vFav: {}, sessions: 0, mocks: [], tests: [], hw: {}, b68: {}, group: '2' }, JSON.parse(localStorage.getItem(KEY) || '{}')); }
-    catch (e) { return { profile: {}, done: {}, fav: {}, ans: {}, vLearn: {}, vFav: {}, sessions: 0, mocks: [], tests: [], hw: {}, b68: {}, group: '2' }; }
+    try { return Object.assign({ profile: {}, done: {}, fav: {}, ans: {}, vLearn: {}, vFav: {}, sessions: 0, mocks: [], tests: [], hw: {}, b68: {}, cur: 1 }, JSON.parse(localStorage.getItem(KEY) || '{}')); }
+    catch (e) { return { profile: {}, done: {}, fav: {}, ans: {}, vLearn: {}, vFav: {}, sessions: 0, mocks: [], tests: [], hw: {}, b68: {}, cur: 1 }; }
   }
   let S = load();
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }
@@ -16,14 +16,14 @@
 
   /* ---------- Báo hoạt động cho cô (Google Sheet) ---------- */
   function stats() {
-    return { done: Object.keys(S.done).length, b68: Object.keys(S.b68 || {}).length, vocab: Object.keys(S.vLearn).length, mocks: S.mocks.length, hw: Object.keys(S.hw || {}).filter(k => k.startsWith((S.group || '2') + '-')).length };
+    return { done: Object.keys(S.done).length, b68: Object.keys(S.b68 || {}).length, vocab: Object.keys(S.vLearn).length, mocks: S.mocks.length, hw: Object.keys(S.hw || {}).filter(k => k.startsWith('s-')).length };
   }
   function track(ev, detail) {
     if (!CONFIG.SHEET_URL) return;
     try {
       const st = stats();
       fetch(CONFIG.SHEET_URL, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(Object.assign({ type: 'activity', name: S.profile.fullName || '(chưa điền tên)', group: (COURSE.groups[S.group || '2'] || {}).name || '', ev, detail: detail || '' }, st)) });
+        body: JSON.stringify(Object.assign({ type: 'activity', name: S.profile.fullName || '(chưa điền tên)', group: S.profile.group || '', ev, detail: detail || '' }, st)) });
     } catch (e) { }
   }
   let doneBuf = 0, doneTimer = null;
@@ -145,46 +145,35 @@
     <div class="grid">${MODS.map(m => { const a = modQ(m.id); return `<a class="card" href="#m-${m.id}"><span class="n">CHỦ ĐỀ ${m.id}</span><h3>${esc(m.vi)}</h3><small>${esc(m.en)} · ${a.length} câu</small><div class="bar"><i style="width:${pct(doneCount(a), a.length)}%"></i></div></a>`; }).join('')}</div>`;
   }
 
-  /* ---------- Lộ trình 4 buổi ---------- */
+  /* ---------- Lộ trình 4 buổi (không ghi ngày – dùng cho mọi khóa) ---------- */
   const C = window.COURSE;
-  const dueAt = d => new Date(d + 'T' + C.dueTime + ':00+07:00');
-  const dmy = d => { const x = new Date(d + 'T12:00:00+07:00'); return ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][x.getUTCDay()] + ' ' + d.slice(8, 10) + '/' + d.slice(5, 7); };
-  const hh = () => C.dueTime.replace(':', 'h');
-  function hwKey(g, n, i) { return g + '-' + n + '-' + i; }
-  function hwDone(g, s) { return s.hw.filter((_, i) => S.hw[hwKey(g, s.n, i)]).length; }
-  function currentSession(g) {
-    const G = C.groups[g], now = Date.now();
-    let cur = 0;
-    G.dates.forEach((d, i) => { if (new Date(d + 'T00:00:00+07:00').getTime() <= now) cur = i; });
-    return C.sessions[cur];
-  }
-  function left(d) {
-    const ms = dueAt(d) - Date.now();
-    if (ms <= 0) return '<span class="pill">Đã hết hạn nộp</span>';
-    const h = Math.floor(ms / 3600e3), dd = Math.floor(h / 24);
-    return `<span class="pill due">Còn ${dd ? dd + ' ngày ' : ''}${h % 24} giờ</span>`;
-  }
+  const curN = () => Math.min(Math.max(+S.cur || 1, 1), C.sessions.length);
+  function hwKey(n, i) { return 's-' + n + '-' + i; }
+  function hwDone(s) { return s.hw.filter((_, i) => S.hw[hwKey(s.n, i)]).length; }
   function sessionBanner() {
-    const g = S.group || '2', G = C.groups[g], s = currentSession(g), i = s.n - 1;
-    const k = hwDone(g, s);
+    const s = C.sessions[curN() - 1], k = hwDone(s);
     return `<a class="sbanner" href="#course">
       <span class="sb-n">BUỔI ${s.n}</span>
-      <span class="sb-t"><small>${esc(G.name)} · học ${dmy(G.dates[i])} · hạn nộp BTVN trước ${hh()} ${dmy(G.due[i])}</small><b>${esc(s.title)}</b><span class="bar"><i style="width:${pct(k, s.hw.length)}%"></i></span><small>BTVN đã làm ${k}/${s.hw.length} · bấm để xem bài ôn và bài tập</small></span>
-      ${left(G.due[i])}</a>`;
+      <span class="sb-t"><small>${esc(S.profile.group || 'Buổi em đang học')} · ${esc(C.dueRule)}</small><b>${esc(s.title)}</b><span class="bar"><i style="width:${pct(k, s.hw.length)}%"></i></span><small>BTVN đã làm ${k}/${s.hw.length} · bấm để xem bài ôn và bài tập</small></span>
+      <span class="pill due">${k === s.hw.length ? 'Đã xong BTVN ✓' : 'Còn ' + (s.hw.length - k) + ' việc'}</span></a>`;
   }
   function course() {
-    const g = S.group || '2', G = C.groups[g], cur = currentSession(g).n;
+    const cur = curN();
     app.innerHTML = `<h1>Lộ trình 4 buổi ôn phỏng vấn</h1>
-      <p class="lead">${esc(C.time)} · Học buổi nào → ôn trên web và nộp BTVN trước ${hh()} ngày hạn.</p>
-      <div class="namebox"><label for="cname"><b>Họ tên của em</b> (để cô theo dõi tiến độ)</label><input id="cname" value="${esc(S.profile.fullName || '')}" placeholder="Ví dụ: Nguyen Van An" autocomplete="name"></div>
-      <div class="tabs">${Object.keys(C.groups).map(k => `<button data-g="${k}" class="${k === g ? 'on' : ''}">${esc(C.groups[k].name)}</button>`).join('')}</div>
+      <p class="lead">${esc(C.time)} · ${esc(C.dueRule)}</p>
+      <div class="form" style="max-width:760px">
+        <div><label for="cname">Họ tên của em</label><input id="cname" value="${esc(S.profile.fullName || '')}" placeholder="Ví dụ: Nguyen Van An" autocomplete="name"></div>
+        <div><label for="cgroup">Nhóm / khóa của em</label><input id="cgroup" value="${esc(S.profile.group || '')}" placeholder="Ví dụ: Nhóm 2 – tháng 12"></div>
+      </div>
+      <h3 style="margin-top:16px">Em vừa học xong buổi nào?</h3>
+      <div class="tabs">${C.sessions.map(s => `<button data-cur="${s.n}" class="${s.n === cur ? 'on' : ''}">Buổi ${s.n}</button>`).join('')}</div>
       <div class="warn">${esc(C.rules)}</div>
-      <div class="steps"><span>① Đọc trước buổi</span><span>② Học trên Zoom</span><span>③ Ôn lại trên web</span><span>④ Làm BTVN, tích ✓</span><span>⑤ Nộp cô trước ${hh()}</span></div>
-      ${C.sessions.map((s, i) => {
-        const k = hwDone(g, s), st = s.n < cur ? 'Đã học' : s.n === cur ? 'Buổi hiện tại' : 'Sắp tới';
+      <div class="steps"><span>① Đọc trước buổi</span><span>② Học trên Zoom</span><span>③ Ôn lại trên web</span><span>④ Làm BTVN, tích ✓</span><span>⑤ Nộp cô đúng hạn</span></div>
+      ${C.sessions.map(s => {
+        const k = hwDone(s), st = s.n < cur ? 'Đã học' : s.n === cur ? 'Buổi em đang ôn' : 'Sắp tới';
         return `<section class="sess ${s.n === cur ? 'now' : ''}" id="b${s.n}">
         <div class="sess-h"><span class="sb-n">BUỔI ${s.n}</span><div><h2>${esc(s.title)}</h2>
-          <div class="row"><span class="pill ${s.n === cur ? 'hot' : ''}">${st}</span><span class="pill">Học: ${dmy(G.dates[i])}</span><span class="pill trap">Hạn nộp: trước ${hh()} ${dmy(G.due[i])}</span>${left(G.due[i])}</div></div></div>
+          <div class="row"><span class="pill ${s.n === cur ? 'hot' : ''}">${st}</span><span class="pill trap">Hạn nộp: ${esc(s.n < C.sessions.length ? C.dueShort : C.lastDue)}</span><span class="pill">${k}/${s.hw.length} việc BTVN</span></div></div></div>
         <p><b>Mục tiêu:</b> ${esc(s.goal)}</p>
         <div class="sgrid">
           <div class="scol"><h3>① Trước buổi học</h3><ul>${s.before.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>
@@ -192,14 +181,17 @@
         </div>
         <div class="hwbox"><div class="row" style="justify-content:space-between"><h3 style="margin:0">④ Bài tập về nhà Buổi ${s.n}</h3><b>${k}/${s.hw.length} việc</b></div>
           <div class="bar"><i style="width:${pct(k, s.hw.length)}%"></i></div>
-          ${s.hw.map((h, j) => `<label class="hw"><input type="checkbox" data-hw="${hwKey(g, s.n, j)}" ${S.hw[hwKey(g, s.n, j)] ? 'checked' : ''}><span><b>${j + 1}.</b> ${esc(h)}</span></label>`).join('')}
-          <div class="note" style="margin-bottom:0"><b>⑤ Nộp cho cô:</b> ${esc(s.submit)} <b>Hạn: trước ${hh()} ${dmy(G.due[i])}.</b></div></div>
+          ${s.hw.map((h, j) => `<label class="hw"><input type="checkbox" data-hw="${hwKey(s.n, j)}" ${S.hw[hwKey(s.n, j)] ? 'checked' : ''}><span><b>${j + 1}.</b> ${esc(h)}</span></label>`).join('')}
+          <div class="note" style="margin-bottom:0"><b>⑤ Nộp cho cô:</b> ${esc(s.submit)} <b>Hạn: ${esc(s.n < C.sessions.length ? C.dueShort : C.lastDue)}.</b></div></div>
       </section>`; }).join('')}`;
     $('#cname').onchange = e => { S.profile.fullName = e.target.value.trim(); save(); track('Điền tên', ''); };
-    app.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { S.group = b.dataset.g; save(); track('Chọn nhóm', C.groups[b.dataset.g].name); course(); });
+    $('#cgroup').onchange = e => { S.profile.group = e.target.value.trim(); save(); track('Điền nhóm', S.profile.group); };
+    app.querySelectorAll('[data-cur]').forEach(b => b.onclick = () => { S.cur = +b.dataset.cur; save(); track('Chọn buổi', 'Buổi ' + S.cur); course(); });
     app.querySelectorAll('[data-hw]').forEach(c => c.onchange = () => {
-      c.checked ? S.hw[c.dataset.hw] = 1 : delete S.hw[c.dataset.hw]; save(); if (c.checked) track('Tích BTVN', 'Buổi ' + c.dataset.hw.split('-')[1] + ' – việc ' + (+c.dataset.hw.split('-')[2] + 1));
-      const sec = c.closest('.sess'), s = C.sessions[+c.dataset.hw.split('-')[1] - 1], k = hwDone(g, s);
+      c.checked ? S.hw[c.dataset.hw] = 1 : delete S.hw[c.dataset.hw]; save();
+      const n = +c.dataset.hw.split('-')[1], s = C.sessions[n - 1], k = hwDone(s);
+      if (c.checked) track('Tích BTVN', 'Buổi ' + n + ' – việc ' + (+c.dataset.hw.split('-')[2] + 1));
+      const sec = c.closest('.sess');
       sec.querySelector('.hwbox .bar i').style.width = pct(k, s.hw.length) + '%';
       sec.querySelector('.hwbox > .row b').textContent = k + '/' + s.hw.length + ' việc';
     });
