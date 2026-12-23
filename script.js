@@ -7,11 +7,28 @@
 
   /* ---------- Lưu tiến độ ---------- */
   function load() {
-    try { return Object.assign({ profile: {}, done: {}, fav: {}, ans: {}, vLearn: {}, vFav: {}, sessions: 0, mocks: [], tests: [] }, JSON.parse(localStorage.getItem(KEY) || '{}')); }
-    catch (e) { return { profile: {}, done: {}, fav: {}, ans: {}, vLearn: {}, vFav: {}, sessions: 0, mocks: [], tests: [] }; }
+    try { return Object.assign({ profile: {}, done: {}, fav: {}, ans: {}, vLearn: {}, vFav: {}, sessions: 0, mocks: [], tests: [], hw: {}, b68: {}, group: '2' }, JSON.parse(localStorage.getItem(KEY) || '{}')); }
+    catch (e) { return { profile: {}, done: {}, fav: {}, ans: {}, vLearn: {}, vFav: {}, sessions: 0, mocks: [], tests: [], hw: {}, b68: {}, group: '2' }; }
   }
   let S = load();
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }
+
+
+  /* ---------- Báo hoạt động cho cô (Google Sheet) ---------- */
+  function stats() {
+    return { done: Object.keys(S.done).length, b68: Object.keys(S.b68 || {}).length, vocab: Object.keys(S.vLearn).length, mocks: S.mocks.length, hw: Object.keys(S.hw || {}).filter(k => k.startsWith((S.group || '2') + '-')).length };
+  }
+  function track(ev, detail) {
+    if (!CONFIG.SHEET_URL) return;
+    try {
+      const st = stats();
+      fetch(CONFIG.SHEET_URL, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(Object.assign({ type: 'activity', name: S.profile.fullName || '(chưa điền tên)', group: (COURSE.groups[S.group || '2'] || {}).name || '', ev, detail: detail || '' }, st)) });
+    } catch (e) { }
+  }
+  let doneBuf = 0, doneTimer = null;
+  function trackDone() { doneBuf++; clearTimeout(doneTimer); doneTimer = setTimeout(() => { track('Luyện câu hỏi', 'Thêm ' + doneBuf + ' câu'); doneBuf = 0; }, 60000); }
+  addEventListener('pagehide', () => { if (doneBuf) { track('Luyện câu hỏi', 'Thêm ' + doneBuf + ' câu'); doneBuf = 0; } });
 
   /* ---------- Hồ sơ cá nhân → điền vào câu trả lời mẫu ---------- */
   const FIELDS = [
@@ -81,8 +98,8 @@
     AUDIO.stopSpeak();
     const h = (location.hash || '#home').slice(1);
     const [page, arg] = h.split('-');
-    document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + page || (page === 'm' && a.getAttribute('href') === '#modules') || (page === 'q' && a.getAttribute('href') === '#modules') || (page === 'test' && a.getAttribute('href') === '#mock')));
-    const P = { home, modules, m: () => moduleView(+arg), q: () => qView(+arg), mock, practice, test, vocab, grammar, profile, report }[page] || home;
+    document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + page || (page === 'm' && a.getAttribute('href') === '#modules') || (page === 'q' && a.getAttribute('href') === '#modules') || (page === 'test' && a.getAttribute('href') === '#mock') || (page === 'practice' && a.getAttribute('href') === '#mock')));
+    const P = { home, course, bank: () => bank(arg), modules, m: () => moduleView(+arg), q: () => qView(+arg), mock, practice, test, vocab, grammar, profile, report }[page] || home;
     P();
     window.scrollTo(0, 0);
     app.focus({ preventScroll: true });
@@ -94,13 +111,14 @@
     const d = Object.keys(S.done).length, p = pct(d, Q.length);
     const next = Q.find(q => !S.done[q.id]);
     app.innerHTML = `
+    ${sessionBanner()}
     <section class="hero">
       <img class="hlogo" src="logo.png" alt="">
       <div>
         <span class="badge"><img src="logo.png" alt="">CAP-EDU · Giáo viên: Ms. Lan Anh</span>
         <h1>Luyện phỏng vấn thực tập Đan Mạch</h1>
-        <p class="lead">Ngân hàng ${Q.length} câu hỏi cho sinh viên thú y – nông nghiệp, trình độ A2: câu trả lời mẫu theo hồ sơ của em, nghe đọc câu hỏi, ghi âm câu trả lời, phỏng vấn thử có đồng hồ.</p>
-        <div class="row"><a class="btn n" href="#modules">Bắt đầu luyện</a><a class="btn" href="#mock" style="background:#fff">Phỏng vấn thử / Kiểm tra</a></div>
+        <p class="lead">Ngân hàng ${Q.length} câu hỏi + 68 câu về trường – học online – thi cử cho sinh viên thú y, trình độ A2. Lộ trình 4 buổi có bài ôn và BTVN từng buổi, câu trả lời mẫu theo hồ sơ của em, nghe đọc câu hỏi, ghi âm câu trả lời, phỏng vấn thử có đồng hồ.</p>
+        <div class="row"><a class="btn n" href="#course">Bài học & BTVN của em</a><a class="btn" href="#mock" style="background:#fff">Phỏng vấn thử / Kiểm tra</a></div>
       </div>
       <div class="ring" style="--p:${p}%"><div><span><b>${p}%</b><small>${d}/${Q.length} câu đã luyện</small></span></div></div>
     </section>
@@ -127,6 +145,96 @@
     <div class="grid">${MODS.map(m => { const a = modQ(m.id); return `<a class="card" href="#m-${m.id}"><span class="n">CHỦ ĐỀ ${m.id}</span><h3>${esc(m.vi)}</h3><small>${esc(m.en)} · ${a.length} câu</small><div class="bar"><i style="width:${pct(doneCount(a), a.length)}%"></i></div></a>`; }).join('')}</div>`;
   }
 
+  /* ---------- Lộ trình 4 buổi ---------- */
+  const C = window.COURSE;
+  const dueAt = d => new Date(d + 'T' + C.dueTime + ':00+07:00');
+  const dmy = d => { const x = new Date(d + 'T12:00:00+07:00'); return ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][x.getUTCDay()] + ' ' + d.slice(8, 10) + '/' + d.slice(5, 7); };
+  const hh = () => C.dueTime.replace(':', 'h');
+  function hwKey(g, n, i) { return g + '-' + n + '-' + i; }
+  function hwDone(g, s) { return s.hw.filter((_, i) => S.hw[hwKey(g, s.n, i)]).length; }
+  function currentSession(g) {
+    const G = C.groups[g], now = Date.now();
+    let cur = 0;
+    G.dates.forEach((d, i) => { if (new Date(d + 'T00:00:00+07:00').getTime() <= now) cur = i; });
+    return C.sessions[cur];
+  }
+  function left(d) {
+    const ms = dueAt(d) - Date.now();
+    if (ms <= 0) return '<span class="pill">Đã hết hạn nộp</span>';
+    const h = Math.floor(ms / 3600e3), dd = Math.floor(h / 24);
+    return `<span class="pill due">Còn ${dd ? dd + ' ngày ' : ''}${h % 24} giờ</span>`;
+  }
+  function sessionBanner() {
+    const g = S.group || '2', G = C.groups[g], s = currentSession(g), i = s.n - 1;
+    const k = hwDone(g, s);
+    return `<a class="sbanner" href="#course">
+      <span class="sb-n">BUỔI ${s.n}</span>
+      <span class="sb-t"><small>${esc(G.name)} · học ${dmy(G.dates[i])} · hạn nộp BTVN trước ${hh()} ${dmy(G.due[i])}</small><b>${esc(s.title)}</b><span class="bar"><i style="width:${pct(k, s.hw.length)}%"></i></span><small>BTVN đã làm ${k}/${s.hw.length} · bấm để xem bài ôn và bài tập</small></span>
+      ${left(G.due[i])}</a>`;
+  }
+  function course() {
+    const g = S.group || '2', G = C.groups[g], cur = currentSession(g).n;
+    app.innerHTML = `<h1>Lộ trình 4 buổi ôn phỏng vấn</h1>
+      <p class="lead">${esc(C.time)} · Học buổi nào → ôn trên web và nộp BTVN trước ${hh()} ngày hạn.</p>
+      <div class="namebox"><label for="cname"><b>Họ tên của em</b> (để cô theo dõi tiến độ)</label><input id="cname" value="${esc(S.profile.fullName || '')}" placeholder="Ví dụ: Nguyen Van An" autocomplete="name"></div>
+      <div class="tabs">${Object.keys(C.groups).map(k => `<button data-g="${k}" class="${k === g ? 'on' : ''}">${esc(C.groups[k].name)}</button>`).join('')}</div>
+      <div class="warn">${esc(C.rules)}</div>
+      <div class="steps"><span>① Đọc trước buổi</span><span>② Học trên Zoom</span><span>③ Ôn lại trên web</span><span>④ Làm BTVN, tích ✓</span><span>⑤ Nộp cô trước ${hh()}</span></div>
+      ${C.sessions.map((s, i) => {
+        const k = hwDone(g, s), st = s.n < cur ? 'Đã học' : s.n === cur ? 'Buổi hiện tại' : 'Sắp tới';
+        return `<section class="sess ${s.n === cur ? 'now' : ''}" id="b${s.n}">
+        <div class="sess-h"><span class="sb-n">BUỔI ${s.n}</span><div><h2>${esc(s.title)}</h2>
+          <div class="row"><span class="pill ${s.n === cur ? 'hot' : ''}">${st}</span><span class="pill">Học: ${dmy(G.dates[i])}</span><span class="pill trap">Hạn nộp: trước ${hh()} ${dmy(G.due[i])}</span>${left(G.due[i])}</div></div></div>
+        <p><b>Mục tiêu:</b> ${esc(s.goal)}</p>
+        <div class="sgrid">
+          <div class="scol"><h3>① Trước buổi học</h3><ul>${s.before.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>
+          <div class="scol"><h3>③ Ôn lại trên web sau buổi</h3><div class="links">${s.web.map(w => `<a href="${w[0]}">${esc(w[1])} <span aria-hidden="true">→</span></a>`).join('')}</div></div>
+        </div>
+        <div class="hwbox"><div class="row" style="justify-content:space-between"><h3 style="margin:0">④ Bài tập về nhà Buổi ${s.n}</h3><b>${k}/${s.hw.length} việc</b></div>
+          <div class="bar"><i style="width:${pct(k, s.hw.length)}%"></i></div>
+          ${s.hw.map((h, j) => `<label class="hw"><input type="checkbox" data-hw="${hwKey(g, s.n, j)}" ${S.hw[hwKey(g, s.n, j)] ? 'checked' : ''}><span><b>${j + 1}.</b> ${esc(h)}</span></label>`).join('')}
+          <div class="note" style="margin-bottom:0"><b>⑤ Nộp cho cô:</b> ${esc(s.submit)} <b>Hạn: trước ${hh()} ${dmy(G.due[i])}.</b></div></div>
+      </section>`; }).join('')}`;
+    $('#cname').onchange = e => { S.profile.fullName = e.target.value.trim(); save(); track('Điền tên', ''); };
+    app.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { S.group = b.dataset.g; save(); track('Chọn nhóm', C.groups[b.dataset.g].name); course(); });
+    app.querySelectorAll('[data-hw]').forEach(c => c.onchange = () => {
+      c.checked ? S.hw[c.dataset.hw] = 1 : delete S.hw[c.dataset.hw]; save(); if (c.checked) track('Tích BTVN', 'Buổi ' + c.dataset.hw.split('-')[1] + ' – việc ' + (+c.dataset.hw.split('-')[2] + 1));
+      const sec = c.closest('.sess'), s = C.sessions[+c.dataset.hw.split('-')[1] - 1], k = hwDone(g, s);
+      sec.querySelector('.hwbox .bar i').style.width = pct(k, s.hw.length) + '%';
+      sec.querySelector('.hwbox > .row b').textContent = k + '/' + s.hw.length + ' việc';
+    });
+    const el = document.getElementById('b' + cur); if (el && cur > 1) setTimeout(() => el.scrollIntoView({ behavior: 'smooth' }), 50);
+  }
+
+  /* ---------- 68 câu trường, học online, thi cử ---------- */
+  let bFilter = 'all';
+  function bank(sec) {
+    const SEC = window.BANK68_SECTIONS, B = window.BANK68;
+    sec = SEC[sec] ? sec : 'all';
+    const list = B.filter(q => (sec === 'all' || q.s === sec) && (bFilter === 'all' || (bFilter === 'h' && q.h) || (bFilter === 'b' && q.b)));
+    const done = B.filter(q => S.b68[q.n]).length;
+    app.innerHTML = `<h1>68 câu về trường, học online & thi cử</h1>
+      <p class="lead">Tổng hợp từ đề phỏng vấn thật. Đã luyện ${done}/68 câu.</p>
+      <div class="note"><b>★ HAY HỎI</b> = nhiều bạn đã bị hỏi · <b>BẪY</b> = câu nhiều bạn trả lời sai, dễ bị giải trình. Mọi câu trả lời phải khớp giấy xác nhận sinh viên, bảng điểm và khớp với các bạn cùng lớp. Bấm vào câu để nghe, ghi âm và viết câu trả lời.</div>
+      <div class="tabs"><a class="tabb ${sec === 'all' ? 'on' : ''}" href="#bank">Tất cả</a>${Object.keys(SEC).map(k => `<a class="tabb ${sec === k ? 'on' : ''}" href="#bank-${k}">${k}. ${esc(SEC[k])}</a>`).join('')}</div>
+      <div class="tabs"><button data-f="all" class="${bFilter === 'all' ? 'on' : ''}">Mọi câu</button><button data-f="h" class="${bFilter === 'h' ? 'on' : ''}">★ Hay hỏi</button><button data-f="b" class="${bFilter === 'b' ? 'on' : ''}">Bẫy</button></div>
+      <div class="list">${list.map(q => `<details class="b68" data-n="${q.n}"><summary><span class="num">${q.n}</span><span>${esc(q.en)}<small>${esc(q.vi)}</small></span><span class="tags">${q.h ? '<span class="pill hot">★ HAY HỎI</span>' : ''}${q.b ? '<span class="pill trap">BẪY</span>' : ''}${S.b68[q.n] ? '<span class="pill ok">✓</span>' : ''}</span></summary>
+        <div class="b68body">${q.t ? `<div class="warn" style="margin-top:0"><b>Lưu ý:</b> ${esc(q.t)}</div>` : ''}
+        <div class="row"><button class="btn s n" data-say="${esc(q.en)}">🔊 Nghe câu hỏi</button><button class="btn s" data-slow="${esc(q.en)}">🐢 Nghe chậm</button></div>
+        <div class="rec" data-recn="${q.n}"></div>
+        <textarea data-b68a="${q.n}" placeholder="Viết câu trả lời thật của em (khớp giấy tờ)…">${esc(S.ans['b' + q.n] || '')}</textarea>
+        <p><button class="btn s p" data-ok="${q.n}">${S.b68[q.n] ? '✓ Đã luyện' : 'Đánh dấu đã luyện'}</button></p></div></details>`).join('') || '<p>Không có câu nào.</p>'}</div>
+      <div class="note">Cách luyện: mỗi ngày bốc ngẫu nhiên 10 câu, nhờ người thân hỏi, trả lời không nhìn giấy, mở camera. Câu nào chưa trả lời được → ghi lại, hỏi cô trong buổi học.</div>`;
+    app.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { bFilter = b.dataset.f; bank(sec); });
+    app.querySelectorAll('[data-say]').forEach(b => b.onclick = () => AUDIO.speak(b.dataset.say, 0.9));
+    app.querySelectorAll('[data-slow]').forEach(b => b.onclick = () => AUDIO.speak(b.dataset.slow, 0.65));
+    app.querySelectorAll('[data-b68a]').forEach(t => t.oninput = () => { S.ans['b' + t.dataset.b68a] = t.value; save(); });
+    app.querySelectorAll('[data-ok]').forEach(b => b.onclick = () => { if (!S.b68[b.dataset.ok]) trackDone(); S.b68[b.dataset.ok] = 1; save(); b.textContent = '✓ Đã luyện'; });
+    const recs = [];
+    app.querySelectorAll('details.b68').forEach(d => d.addEventListener('toggle', () => { const box = d.querySelector('[data-recn]'); if (d.open && !box.dataset.ready) { box.dataset.ready = 1; box.dataset.name = '68cau_' + d.dataset.n; const r = recorderUI(box); if (r) recs.push(r); } }));
+    cleanup = () => recs.forEach(r => r.stop());
+  }
+
   function modules() {
     app.innerHTML = `<h1>Ngân hàng câu hỏi</h1><p class="lead">Chọn chủ đề. Mỗi câu có bản dịch, câu trả lời mẫu A2 theo hồ sơ của em, từ vựng, câu hỏi phụ và nút ghi âm.</p>
     <div class="grid">${MODS.map(m => { const a = modQ(m.id); return `<a class="card" href="#m-${m.id}"><span class="n">CHỦ ĐỀ ${m.id}</span><h3>${esc(m.vi)}</h3><small>${esc(m.en)} · ${doneCount(a)}/${a.length} câu đã luyện</small><div class="bar"><i style="width:${pct(doneCount(a), a.length)}%"></i></div></a>`; }).join('')}</div>`;
@@ -143,14 +251,14 @@
   /* ---------- Khung ghi âm ---------- */
   function recorderUI(box) {
     if (!AUDIO.recOK) { box.innerHTML = '<span>Trình duyệt này không ghi âm được. Em dùng Chrome hoặc Safari mới, hoặc ghi âm bằng điện thoại.</span>'; return null; }
-    box.innerHTML = `<button class="btn s p" data-r="start">● Ghi âm</button><button class="btn s" data-r="stop" disabled>■ Dừng</button><span data-r="time"></span><audio controls class="hide"></audio><button class="btn s hide" data-r="del">Xóa</button>`;
+    box.innerHTML = `<button class="btn s p" data-r="start">● Ghi âm</button><button class="btn s" data-r="stop" disabled>■ Dừng</button><span data-r="time"></span><audio controls class="hide"></audio><a class="btn s hide" data-r="dl" download="ghi_am.webm">Tải file ghi âm</a><button class="btn s hide" data-r="del">Xóa</button>`;
     const au = box.querySelector('audio'), t = box.querySelector('[data-r=time]');
     const R = new AUDIO.Recorder(ev => {
       const on = R.recording();
       box.querySelector('[data-r=start]').disabled = on; box.querySelector('[data-r=stop]').disabled = !on;
       t.innerHTML = on ? `<span class="dot"></span> ${mmss(R.seconds())}` : '';
-      if (ev === 'stopped') { au.src = R.url; au.classList.remove('hide'); box.querySelector('[data-r=del]').classList.remove('hide'); box.querySelector('[data-r=start]').textContent = '● Ghi lại'; }
-      if (ev === 'cleared') { au.classList.add('hide'); au.removeAttribute('src'); box.querySelector('[data-r=del]').classList.add('hide'); box.querySelector('[data-r=start]').textContent = '● Ghi âm'; }
+      if (ev === 'stopped') { au.src = R.url; au.classList.remove('hide'); box.querySelector('[data-r=del]').classList.remove('hide'); const dl = box.querySelector('[data-r=dl]'); dl.href = R.url; dl.download = (box.dataset.name || 'ghi_am') + '.webm'; dl.classList.remove('hide'); box.querySelector('[data-r=start]').textContent = '● Ghi lại'; }
+      if (ev === 'cleared') { au.classList.add('hide'); au.removeAttribute('src'); box.querySelector('[data-r=del]').classList.add('hide'); box.querySelector('[data-r=dl]').classList.add('hide'); box.querySelector('[data-r=start]').textContent = '● Ghi âm'; }
     });
     box.addEventListener('click', async e => {
       const b = e.target.closest('[data-r]'); if (!b) return;
@@ -195,7 +303,7 @@
         <span>${next ? `<a class="btn s" href="#q-${next.id}">Câu sau →</a>` : `<a class="btn s" href="#m-${q.m}">Về chủ đề</a>`}</span>
       </div>
     </div>`;
-    const R = recorderUI($('#rec'));
+    $('#rec').dataset.name = 'Cau_' + q.id; const R = recorderUI($('#rec'));
     cleanup = () => R && R.stop();
     $('#say').onclick = () => AUDIO.speak(q.en, 0.9);
     $('#slow').onclick = () => AUDIO.speak(q.en, 0.65);
@@ -203,7 +311,7 @@
     if ($('#showvi')) $('#showvi').onclick = () => $('#qvi').classList.remove('hide');
     if ($('#reveal')) $('#reveal').onclick = () => { $('#ansbox').classList.remove('hide'); $('#reveal').remove(); };
     $('#fav').onclick = () => { S.fav[q.id] ? delete S.fav[q.id] : S.fav[q.id] = 1; save(); $('#fav').textContent = S.fav[q.id] ? '★ Đã đánh dấu' : '☆ Đánh dấu'; };
-    $('#done').onclick = () => { S.done[q.id] = 1; save(); $('#done').textContent = '✓ Đã luyện câu này'; if (next) setTimeout(() => location.hash = '#q-' + next.id, 400); };
+    $('#done').onclick = () => { if (!S.done[q.id]) trackDone(); S.done[q.id] = 1; save(); $('#done').textContent = '✓ Đã luyện câu này'; if (next) setTimeout(() => location.hash = '#q-' + next.id, 400); };
     $('#mine').oninput = e => { S.ans[q.id] = e.target.value; save(); };
     app.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { mode = b.dataset.mode; qView(id); });
     app.querySelectorAll('[data-say]').forEach(b => b.onclick = () => AUDIO.speak(b.dataset.say, 0.9));
@@ -289,7 +397,7 @@
       idx = -1;
       if (isTest) return cfg.onFinish({ dur, marks, leaves, rec: whole });
       S.mocks.push({ date: new Date().toISOString().slice(0, 16).replace('T', ' '), n: items.length, dur });
-      S.sessions++; save();
+      S.sessions++; save(); track('Phỏng vấn thử', items.length + ' câu, ' + mmss(dur));
       app.innerHTML = `<h1>Kết quả phỏng vấn thử</h1><p class="lead">${items.length} câu trong ${mmss(dur)}. Nghe lại từng câu, so với câu mẫu rồi tự chấm.</p>
         ${selfRubric()}
         <h2>Nghe lại và so sánh</h2><div class="list">${items.map((it, i) => `<div class="qbox"><b>${i + 1}. ${esc(it.text)}</b>${recs[i] && recs[i].url ? `<div><audio controls src="${recs[i].url}"></audio></div>` : ''}<details><summary>Xem câu trả lời mẫu</summary><div class="ans">${it.follow ? 'Câu hỏi phụ: trả lời ngắn, đúng sự thật.' : fill(it.q.a, true)}</div></details></div>`).join('')}</div>
@@ -451,4 +559,5 @@
   }
 
   route();
+  if (!sessionStorage.getItem('dk_open')) { sessionStorage.setItem('dk_open', '1'); track('Mở trang', (location.hash || '#home').slice(1)); }
 })();
