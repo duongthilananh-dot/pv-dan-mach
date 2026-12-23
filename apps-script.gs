@@ -2,6 +2,7 @@
  * Nhận dữ liệu từ trang luyện phỏng vấn Đan Mạch.
  * - Bài kiểm tra theo mã đề → trang tính "Bài nộp" + file ghi âm trong Drive
  * - Hoạt động luyện tập → trang tính "Hoạt động" và bảng "Tổng hợp học viên"
+ * - Đăng nhập học viên → kiểm tra trang tính "Tài khoản"
  */
 const FOLDER_NAME = 'Bai nop PV Dan Mach';
 
@@ -38,4 +39,24 @@ function doPost(e) {
   }
   sh.appendRow([new Date(), d.name, d.group, d.code, d.duration, d.leaves, d.leaveLog, link, d.stamps]);
   return ContentService.createTextOutput('ok');
+}
+
+/* Đăng nhập học viên: kiểm tra tab "Tài khoản" (cô thêm/khóa học viên ở đây) */
+function doGet(e) {
+  const p = e.parameter || {};
+  const out = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+  if (p.action !== 'login') return out({ ok: false, msg: 'Yêu cầu không hợp lệ.' });
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sh = sheet_(ss, 'Tài khoản', ['Tên đăng nhập', 'Mật khẩu', 'Họ tên', 'Nhóm', 'Trạng thái (Mở/Khóa)', 'Lần đăng nhập cuối']);
+  if (sh.getLastRow() < 2) sh.appendRow(['thu', '1234', 'Học viên thử', 'Thử', 'Mở', '']);
+  const rows = sh.getDataRange().getValues();
+  const u = String(p.u || '').trim().toLowerCase(), pw = String(p.p || '').trim();
+  for (let i = 1; i < rows.length; i++) {
+    if (String(rows[i][0]).trim().toLowerCase() !== u) continue;
+    if (String(rows[i][1]).trim() !== pw) return out({ ok: false, msg: 'Sai mật khẩu.' });
+    if (String(rows[i][4]).trim().toLowerCase() !== 'mở') return out({ ok: false, msg: 'Tài khoản đã bị khóa. Liên hệ cô Lan Anh.' });
+    sh.getRange(i + 1, 6).setValue(new Date());
+    return out({ ok: true, name: rows[i][2], group: rows[i][3] });
+  }
+  return out({ ok: false, msg: 'Không có tên đăng nhập này. Liên hệ cô Lan Anh.' });
 }

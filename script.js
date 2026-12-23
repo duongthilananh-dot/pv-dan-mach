@@ -546,10 +546,67 @@
       <h2>Lịch sử phỏng vấn thử</h2>${S.mocks.length ? `<div class="scroll"><table><tr><th>Thời gian</th><th>Số câu</th><th>Thời lượng</th><th>Tự chấm</th></tr>${S.mocks.slice().reverse().map(m => `<tr><td>${m.date}</td><td>${m.n}</td><td>${mmss(m.dur)}</td><td>${m.self != null ? m.self + '/10' : '–'}</td></tr>`).join('')}</table></div>` : '<p>Chưa có lượt nào.</p>'}
       ${S.tests.length ? `<h2>Bài kiểm tra đã nộp</h2><div class="scroll"><table><tr><th>Thời gian</th><th>Đề</th><th>Thời lượng</th><th>Rời trang</th></tr>${S.tests.slice().reverse().map(m => `<tr><td>${m.date}</td><td>${m.code}</td><td>${mmss(m.dur)}</td><td>${m.leaves}</td></tr>`).join('')}</table></div>` : ''}
       <h2>Câu đã đánh dấu ★</h2>${Object.keys(S.fav).length ? `<div class="list">${Object.keys(S.fav).map(id => byId[id] ? `<a class="li" href="#q-${id}"><span class="num">${id}</span><span>${esc(byId[id].en)}</span><span></span></a>` : '').join('')}</div>` : '<p>Chưa có.</p>'}
-      <p style="margin-top:20px"><button class="btn" id="reset">Xóa toàn bộ tiến độ</button></p>`;
+      <p style="margin-top:20px" class="row"><button class="btn" id="reset">Xóa toàn bộ tiến độ</button><button class="btn" onclick="dkLogout()">Đăng xuất</button></p>`;
     $('#reset').onclick = () => { if (confirm('Xóa toàn bộ tiến độ luyện tập (giữ Hồ sơ của em)?')) { S = Object.assign(load(), { done: {}, fav: {}, ans: {}, vLearn: {}, vFav: {}, sessions: 0, mocks: [], tests: [] }); save(); report(); } };
   }
 
-  route();
-  if (!sessionStorage.getItem('dk_open')) { sessionStorage.setItem('dk_open', '1'); track('Mở trang', (location.hash || '#home').slice(1)); }
+  /* ---------- Đăng nhập: chỉ tài khoản cô cấp trong Google Sheet mới vào được ---------- */
+  const AKEY = 'dk_auth';
+  const nav = document.getElementById('nav');
+  function start() {
+    nav.style.visibility = '';
+    route();
+    if (!sessionStorage.getItem('dk_open')) { sessionStorage.setItem('dk_open', '1'); track('Mở trang', (location.hash || '#home').slice(1)); }
+  }
+  async function verify(u, p) {
+    const r = await fetch(CONFIG.SHEET_URL + '?action=login&u=' + encodeURIComponent(u) + '&p=' + encodeURIComponent(p));
+    return r.json();
+  }
+  function applyAuth(r, u, p) {
+    localStorage.setItem(AKEY, JSON.stringify({ u, p, t: Date.now() }));
+    if (r.name) S.profile.fullName = r.name;
+    if (r.group) S.profile.group = r.group;
+    save();
+  }
+  function loginView(msg) {
+    nav.style.visibility = 'hidden';
+    app.innerHTML = `<div class="login">
+      <img src="logo.png" alt="CAP-EDU" width="90" height="90">
+      <h1>Đăng nhập</h1>
+      <p class="lead">Trang luyện phỏng vấn dành riêng cho học viên CAP-EDU của Ms. Lan Anh. Tên đăng nhập và mật khẩu do cô cấp.</p>
+      <form id="lf" class="form" style="grid-template-columns:1fr">
+        <div><label for="lu">Tên đăng nhập</label><input id="lu" autocomplete="username" autocapitalize="none" required></div>
+        <div><label for="lp">Mật khẩu</label><input id="lp" type="password" autocomplete="current-password" required></div>
+        <p id="lerr" class="lerr" aria-live="polite">${esc(msg || '')}</p>
+        <button class="btn p" id="lb" type="submit">Vào trang luyện tập</button>
+      </form>
+      <p class="small">Chưa có tài khoản hoặc quên mật khẩu: nhắn cô Lan Anh qua Zalo.</p></div>`;
+    $('#lf').onsubmit = async e => {
+      e.preventDefault();
+      const u = $('#lu').value.trim(), p = $('#lp').value.trim();
+      if (!u || !p) { $('#lerr').textContent = 'Em nhập đủ tên đăng nhập và mật khẩu.'; return; }
+      $('#lb').disabled = true; $('#lb').textContent = 'Đang kiểm tra…'; $('#lerr').textContent = '';
+      try {
+        const r = await verify(u, p);
+        if (r.ok) { applyAuth(r, u, p); track('Đăng nhập', u); start(); return; }
+        else { $('#lerr').textContent = r.msg || 'Sai tên đăng nhập hoặc mật khẩu.'; }
+      } catch (err) { $('#lerr').textContent = 'Không kết nối được. Kiểm tra mạng rồi thử lại.'; }
+      $('#lb').disabled = false; $('#lb').textContent = 'Vào trang luyện tập';
+    };
+  }
+
+  window.dkLogout = () => { localStorage.removeItem(AKEY); location.hash = '#home'; loginView(); };
+  if (!CONFIG.SHEET_URL) start();
+  else {
+    let a = null; try { a = JSON.parse(localStorage.getItem(AKEY) || 'null'); } catch (e) { }
+    if (!a) loginView();
+    else {
+      nav.style.visibility = 'hidden';
+      app.innerHTML = '<p class="lead" style="text-align:center;margin-top:60px">Đang kiểm tra tài khoản…</p>';
+      verify(a.u, a.p).then(r => {
+        if (r.ok) { applyAuth(r, a.u, a.p); start(); }
+        else { localStorage.removeItem(AKEY); loginView(r.msg); }
+      }).catch(() => { if (Date.now() - (a.t || 0) < 7 * 864e5) start(); else loginView('Không kết nối được. Kiểm tra mạng rồi thử lại.'); });
+    }
+  }
 })();
