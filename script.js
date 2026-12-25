@@ -243,13 +243,13 @@
   /* ---------- Khung ghi âm ---------- */
   function recorderUI(box) {
     if (!AUDIO.recOK) { box.innerHTML = '<span>Trình duyệt này không ghi âm được. Em dùng Chrome hoặc Safari mới, hoặc ghi âm bằng điện thoại.</span>'; return null; }
-    box.innerHTML = `<button class="btn s p" data-r="start">● Ghi âm</button><button class="btn s" data-r="stop" disabled>■ Dừng</button><span data-r="time"></span><audio controls class="hide"></audio><a class="btn s hide" data-r="dl" download="ghi_am.webm">Tải file ghi âm</a><button class="btn s hide" data-r="del">Xóa</button>`;
+    box.innerHTML = `<button class="btn s p" data-r="start">● Ghi âm</button><button class="btn s" data-r="stop" disabled>■ Dừng</button><span data-r="time"></span><audio controls class="hide"></audio><a class="btn s hide" data-r="dl" download="ghi_am">Tải file ghi âm</a><button class="btn s hide" data-r="del">Xóa</button>`;
     const au = box.querySelector('audio'), t = box.querySelector('[data-r=time]');
     const R = new AUDIO.Recorder(ev => {
       const on = R.recording();
       box.querySelector('[data-r=start]').disabled = on; box.querySelector('[data-r=stop]').disabled = !on;
       t.innerHTML = on ? `<span class="dot"></span> ${mmss(R.seconds())}` : '';
-      if (ev === 'stopped') { au.src = R.url; au.classList.remove('hide'); box.querySelector('[data-r=del]').classList.remove('hide'); const dl = box.querySelector('[data-r=dl]'); dl.href = R.url; dl.download = (box.dataset.name || 'ghi_am') + '.webm'; dl.classList.remove('hide'); box.querySelector('[data-r=start]').textContent = '● Ghi lại'; }
+      if (ev === 'stopped') { au.src = R.url; au.load(); au.classList.remove('hide'); box.querySelector('[data-r=del]').classList.remove('hide'); const dl = box.querySelector('[data-r=dl]'); dl.href = R.url; dl.download = (box.dataset.name || 'ghi_am') + '.' + R.ext(); dl.classList.remove('hide'); box.querySelector('[data-r=start]').textContent = '● Ghi lại'; }
       if (ev === 'cleared') { au.classList.add('hide'); au.removeAttribute('src'); box.querySelector('[data-r=del]').classList.add('hide'); box.querySelector('[data-r=dl]').classList.add('hide'); box.querySelector('[data-r=start]').textContent = '● Ghi âm'; }
     });
     box.addEventListener('click', async e => {
@@ -383,7 +383,7 @@
     function end() {
       document.removeEventListener('visibilitychange', onVis); removeEventListener('beforeunload', warnLeave);
       const dur = Math.round((Date.now() - t0) / 1000);
-      if (whole && whole.recording()) { whole.onChange = ev => { if (ev === 'stopped') result(dur); }; whole.stop(); } else result(dur);
+      if (whole && whole.recording()) { whole.onChange = ev => { if (ev === 'stopped') result(dur); }; whole.stop(); } else setTimeout(() => result(dur), isTest ? 0 : 500);
     }
     function result(dur) {
       idx = -1;
@@ -448,7 +448,7 @@
     const stamps = r.marks.map(m => mmss(m.t) + ' ' + m.q).join('\n');
     const leaveTxt = r.leaves.map(l => `${l.at} (${l.sec}s)`).join('; ');
     S.tests.push({ date: new Date().toISOString().slice(0, 16).replace('T', ' '), code, dur: r.dur, leaves: r.leaves.length }); save();
-    const fileName = `De${code}_${name.replace(/\s+/g, '_')}.webm`;
+    const fileName = `De${code}_${name.replace(/\s+/g, '_')}.${r.rec ? r.rec.ext() : 'webm'}`;
     app.innerHTML = `<h1>Nộp bài – Đề ${esc(code)}</h1><p class="lead">${esc(name)} · ${esc(group)} · thời gian ${mmss(r.dur)} · rời trang ${r.leaves.length} lần</p>
       <div class="qbox"><p id="sendst">Đang gửi bài…</p>${r.rec && r.rec.url ? `<audio controls src="${r.rec.url}"></audio>` : ''}
       <div class="row" style="margin-top:10px"><button class="btn hide" id="retry">Try again – Gửi lại</button>${r.rec && r.rec.url ? `<a class="btn" href="${r.rec.url}" download="${esc(fileName)}">Tải file ghi âm</a>` : ''}<button class="btn" id="copy">Sao chép mốc thời gian</button></div>
@@ -459,8 +459,8 @@
       if (!CONFIG.SHEET_URL) { $('#sendst').innerHTML = '<b>Trang chưa kết nối Google Sheet.</b> Em bấm "Tải file ghi âm" và gửi file cùng mốc thời gian cho giáo viên qua Zalo.'; return; }
       $('#sendst').textContent = 'Đang gửi bài…'; $('#retry').classList.add('hide');
       try {
-        const audio = r.rec && r.rec.chunks.length ? await blobToB64(new Blob(r.rec.chunks, { type: 'audio/webm' })) : '';
-        await fetch(CONFIG.SHEET_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ name, group, code, duration: mmss(r.dur), leaves: r.leaves.length, leaveLog: leaveTxt, stamps, audio, fileName }) });
+        const audio = r.rec && r.rec.chunks.length ? await blobToB64(r.rec.blob || new Blob(r.rec.chunks, { type: r.rec.mime })) : '';
+        await fetch(CONFIG.SHEET_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ name, group, code, duration: mmss(r.dur), leaves: r.leaves.length, leaveLog: leaveTxt, stamps, audio, fileName, mime: r.rec ? r.rec.mime : 'audio/webm' }) });
         $('#sendst').innerHTML = '<b style="color:#16824a">Đã gửi bài cho giáo viên ✓</b>';
       } catch (e) {
         $('#sendst').innerHTML = '<b style="color:#b42318">Could not send your test – mất mạng.</b> Giữ nguyên trang, khi có mạng bấm "Try again".';

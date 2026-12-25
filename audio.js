@@ -24,37 +24,56 @@
   };
   A.stopSpeak = function () { if (A.ttsOK) speechSynthesis.cancel(); };
 
-  A.recOK = !!(navigator.mediaDevices && window.MediaRecorder);
-  let stream = null;
+  A.recOK = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+  /* Chọn định dạng: iPhone/Safari ghi mp4 (m4a), Chrome/Android ghi webm */
+  function pickMime() {
+    if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return '';
+    const list = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'];
+    const isSafari = /^((?!chrome|android|crios|fxios).)*safari/i.test(navigator.userAgent) || /iPad|iPhone|iPod/.test(navigator.userAgent);
+    const order = isSafari ? list : list.slice(1).concat(['audio/mp4']);
+    return order.find(t => MediaRecorder.isTypeSupported(t)) || '';
+  }
+  A.extOf = m => /mp4|m4a|aac/.test(m || '') ? 'm4a' : /ogg/.test(m || '') ? 'ogg' : 'webm';
   /* Một đối tượng ghi âm cho mỗi khung câu hỏi */
   A.Recorder = function (onChange) {
-    this.chunks = []; this.url = null; this.rec = null; this.t0 = 0; this.timer = null; this.onChange = onChange;
+    this.chunks = []; this.url = null; this.rec = null; this.t0 = 0; this.timer = null; this.onChange = onChange; this.mime = ''; this.stream = null;
   };
   A.Recorder.prototype.start = async function () {
     if (!A.recOK) throw new Error('nosupport');
-    if (!stream) stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    A.stopSpeak();
+    this.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     this.chunks = [];
-    const r = new MediaRecorder(stream);
+    const want = pickMime();
+    let r;
+    try { r = want ? new MediaRecorder(this.stream, { mimeType: want }) : new MediaRecorder(this.stream); }
+    catch (e) { r = new MediaRecorder(this.stream); }
     this.rec = r;
-    r.ondataavailable = e => { if (e.data.size) this.chunks.push(e.data); };
+    this.mime = (r.mimeType || want || 'audio/webm').split(';')[0];
+    r.ondataavailable = e => { if (e.data && e.data.size) this.chunks.push(e.data); };
     r.onstop = () => {
-      if (this.url) URL.revokeObjectURL(this.url);
-      this.url = URL.createObjectURL(new Blob(this.chunks, { type: r.mimeType || 'audio/webm' }));
-      clearInterval(this.timer);
-      this.onChange && this.onChange('stopped');
+      /* đợi gói dữ liệu cuối rồi mới tạo file; tắt micro để iPhone phát lại được */
+      setTimeout(() => {
+        if (this.stream) { this.stream.getTracks().forEach(t => t.stop()); this.stream = null; }
+        if (this.url) URL.revokeObjectURL(this.url);
+        this.blob = new Blob(this.chunks, { type: this.mime });
+        this.url = URL.createObjectURL(this.blob);
+        clearInterval(this.timer);
+        this.onChange && this.onChange('stopped');
+      }, 120);
     };
-    r.start();
+    r.start(1000);
     this.t0 = Date.now();
     this.timer = setInterval(() => this.onChange && this.onChange('tick'), 500);
     this.onChange && this.onChange('recording');
   };
-  A.Recorder.prototype.stop = function () { if (this.rec && this.rec.state === 'recording') this.rec.stop(); };
+  A.Recorder.prototype.stop = function () { if (this.rec && this.rec.state === 'recording') this.rec.stop(); else if (this.stream) { this.stream.getTracks().forEach(t => t.stop()); this.stream = null; } };
   A.Recorder.prototype.recording = function () { return !!(this.rec && this.rec.state === 'recording'); };
   A.Recorder.prototype.seconds = function () { return Math.floor((Date.now() - this.t0) / 1000); };
+  A.Recorder.prototype.ext = function () { return A.extOf(this.mime); };
   A.Recorder.prototype.clear = function () {
     this.stop();
     if (this.url) URL.revokeObjectURL(this.url);
-    this.url = null; this.chunks = [];
+    this.url = null; this.chunks = []; this.blob = null;
     this.onChange && this.onChange('cleared');
   };
   window.AUDIO = A;

@@ -34,7 +34,7 @@ function doPost(e) {
   if (d.audio) {
     const it = DriveApp.getFoldersByName(FOLDER_NAME);
     const folder = it.hasNext() ? it.next() : DriveApp.createFolder(FOLDER_NAME);
-    const blob = Utilities.newBlob(Utilities.base64Decode(d.audio), 'audio/webm', d.fileName || 'bai_nop.webm');
+    const blob = Utilities.newBlob(Utilities.base64Decode(d.audio), d.mime || 'audio/webm', d.fileName || 'bai_nop.webm');
     link = folder.createFile(blob).getUrl();
   }
   sh.appendRow([new Date(), d.name, d.group, d.code, d.duration, d.leaves, d.leaveLog, link, d.stamps]);
