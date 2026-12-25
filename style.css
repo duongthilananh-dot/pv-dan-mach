@@ -146,3 +146,4 @@ details.b68[open]{border-color:var(--blue)}
 details.b68 .num{font-weight:800;color:var(--red);min-width:30px}
 .namebox{display:grid;gap:6px;max-width:520px;margin:10px 0 14px}.namebox input{font:inherit;padding:10px 12px;border:2px solid var(--blue);border-radius:10px}
 .login{max-width:460px;margin:30px auto;padding:28px;border:1px solid var(--line);border-top:5px solid var(--blue);border-radius:20px;background:#fff;box-shadow:0 8px 24px rgba(11,53,80,.08);text-align:center}.login .form{text-align:left}.login h1{margin:8px 0}.lerr{color:#b42318;font-weight:700;min-height:1.4em;margin:4px 0}.login .small{font-size:14px;color:#4a5d70;margin-top:14px}
+.sendmsg{display:block;width:100%;color:#b42318;font-weight:700;font-size:14px}

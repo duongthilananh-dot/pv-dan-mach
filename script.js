@@ -223,7 +223,7 @@
     app.querySelectorAll('[data-b68a]').forEach(t => t.oninput = () => { S.ans['b' + t.dataset.b68a] = t.value; save(); });
     app.querySelectorAll('[data-ok]').forEach(b => b.onclick = () => { if (!S.b68[b.dataset.ok]) trackDone(); S.b68[b.dataset.ok] = 1; save(); b.textContent = '✓ Đã luyện'; });
     const recs = [];
-    app.querySelectorAll('details.b68').forEach(d => d.addEventListener('toggle', () => { const box = d.querySelector('[data-recn]'); if (d.open && !box.dataset.ready) { box.dataset.ready = 1; box.dataset.name = '68cau_' + d.dataset.n; const r = recorderUI(box); if (r) recs.push(r); } }));
+    app.querySelectorAll('details.b68').forEach(d => d.addEventListener('toggle', () => { const box = d.querySelector('[data-recn]'); if (d.open && !box.dataset.ready) { box.dataset.ready = 1; box.dataset.name = '68cau_' + d.dataset.n; box.dataset.label = '68 câu – câu ' + d.dataset.n + ': ' + (BANK68.find(x => String(x.n) === d.dataset.n) || {}).en; const r = recorderUI(box); if (r) recs.push(r); } }));
     cleanup = () => recs.forEach(r => r.stop());
   }
 
@@ -243,20 +243,38 @@
   /* ---------- Khung ghi âm ---------- */
   function recorderUI(box) {
     if (!AUDIO.recOK) { box.innerHTML = '<span>Trình duyệt này không ghi âm được. Em dùng Chrome hoặc Safari mới, hoặc ghi âm bằng điện thoại.</span>'; return null; }
-    box.innerHTML = `<button class="btn s p" data-r="start">● Ghi âm</button><button class="btn s" data-r="stop" disabled>■ Dừng</button><span data-r="time"></span><audio controls class="hide"></audio><a class="btn s hide" data-r="dl" download="ghi_am">Tải file ghi âm</a><button class="btn s hide" data-r="del">Xóa</button>`;
-    const au = box.querySelector('audio'), t = box.querySelector('[data-r=time]');
+    const canSend = !!CONFIG.SHEET_URL;
+    box.innerHTML = `<button class="btn s p" data-r="start">● Ghi âm</button><button class="btn s" data-r="stop" disabled>■ Dừng</button><span data-r="time"></span><audio controls class="hide"></audio>${canSend ? '<button class="btn s n hide" data-r="send">📤 Gửi cô</button>' : ''}<a class="btn s hide" data-r="dl" download="ghi_am">Tải file ghi âm</a><button class="btn s hide" data-r="del">Xóa</button><span data-r="msg" class="sendmsg" aria-live="polite"></span>`;
+    const au = box.querySelector('audio'), t = box.querySelector('[data-r=time]'), msg = box.querySelector('[data-r=msg]'), sendBtn = box.querySelector('[data-r=send]');
+    let dur = 0;
     const R = new AUDIO.Recorder(ev => {
       const on = R.recording();
       box.querySelector('[data-r=start]').disabled = on; box.querySelector('[data-r=stop]').disabled = !on;
       t.innerHTML = on ? `<span class="dot"></span> ${mmss(R.seconds())}` : '';
-      if (ev === 'stopped') { au.src = R.url; au.load(); au.classList.remove('hide'); box.querySelector('[data-r=del]').classList.remove('hide'); const dl = box.querySelector('[data-r=dl]'); dl.href = R.url; dl.download = (box.dataset.name || 'ghi_am') + '.' + R.ext(); dl.classList.remove('hide'); box.querySelector('[data-r=start]').textContent = '● Ghi lại'; }
-      if (ev === 'cleared') { au.classList.add('hide'); au.removeAttribute('src'); box.querySelector('[data-r=del]').classList.add('hide'); box.querySelector('[data-r=dl]').classList.add('hide'); box.querySelector('[data-r=start]').textContent = '● Ghi âm'; }
+      if (ev === 'recording') { msg.textContent = ''; if (sendBtn) { sendBtn.classList.add('hide'); sendBtn.disabled = false; sendBtn.textContent = '📤 Gửi cô'; } }
+      if (ev === 'stopped') { au.src = R.url; au.load(); au.classList.remove('hide'); box.querySelector('[data-r=del]').classList.remove('hide'); const dl = box.querySelector('[data-r=dl]'); dl.href = R.url; dl.download = (box.dataset.name || 'ghi_am') + '.' + R.ext(); dl.classList.remove('hide'); box.querySelector('[data-r=start]').textContent = '● Ghi lại'; if (sendBtn) sendBtn.classList.remove('hide'); }
+      if (ev === 'cleared') { au.classList.add('hide'); au.removeAttribute('src'); box.querySelector('[data-r=del]').classList.add('hide'); box.querySelector('[data-r=dl]').classList.add('hide'); if (sendBtn) sendBtn.classList.add('hide'); msg.textContent = ''; box.querySelector('[data-r=start]').textContent = '● Ghi âm'; }
     });
+    async function send() {
+      if (!R.blob && !R.chunks.length) return;
+      if (!S.profile.fullName) { msg.textContent = 'Em đăng nhập lại để web biết tên em rồi gửi.'; return; }
+      sendBtn.disabled = true; sendBtn.textContent = 'Đang gửi…'; msg.textContent = '';
+      try {
+        const audio = await blobToB64(R.blob || new Blob(R.chunks, { type: R.mime }));
+        const label = box.dataset.label || box.dataset.name || '';
+        const fileName = `${S.profile.fullName.replace(/\s+/g, '_')}_${box.dataset.name || 'ghi_am'}_${new Date().toISOString().slice(5, 16).replace(/[-:T]/g, '')}.${R.ext()}`;
+        await fetch(CONFIG.SHEET_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ name: S.profile.fullName, group: S.profile.group || '', code: 'Luyện tập', duration: mmss(dur), leaves: '', leaveLog: '', stamps: label, audio, fileName, mime: R.mime }) });
+        sendBtn.textContent = 'Đã gửi cô ✓'; msg.textContent = '';
+        track('Gửi ghi âm', label.slice(0, 80));
+      } catch (err) { sendBtn.disabled = false; sendBtn.textContent = '📤 Gửi lại'; msg.textContent = 'Chưa gửi được (mất mạng?). Bấm Gửi lại hoặc Tải file ghi âm gửi cô qua Zalo.'; }
+    }
     box.addEventListener('click', async e => {
       const b = e.target.closest('[data-r]'); if (!b) return;
       if (b.dataset.r === 'start') { try { await R.start(); } catch (err) { t.textContent = 'Chưa được cấp quyền micro. Bấm vào biểu tượng ổ khóa trên thanh địa chỉ để cho phép.'; } }
-      if (b.dataset.r === 'stop') R.stop();
+      if (b.dataset.r === 'stop') { dur = R.seconds(); R.stop(); }
       if (b.dataset.r === 'del') R.clear();
+      if (b.dataset.r === 'send') send();
     });
     return R;
   }
@@ -295,7 +313,7 @@
         <span>${next ? `<a class="btn s" href="#q-${next.id}">Câu sau →</a>` : `<a class="btn s" href="#m-${q.m}">Về chủ đề</a>`}</span>
       </div>
     </div>`;
-    $('#rec').dataset.name = 'Cau_' + q.id; const R = recorderUI($('#rec'));
+    $('#rec').dataset.name = 'Cau_' + q.id; $('#rec').dataset.label = 'Câu ' + q.id + ': ' + q.en; const R = recorderUI($('#rec'));
     cleanup = () => R && R.stop();
     $('#say').onclick = () => AUDIO.speak(q.en, 0.9);
     $('#slow').onclick = () => AUDIO.speak(q.en, 0.65);
