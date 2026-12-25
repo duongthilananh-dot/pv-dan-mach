@@ -24,15 +24,15 @@ window.COURSE = {
       n: 2, title: '9 môn học chuyên môn, hợp đồng & động lực',
       goal: 'Nói đúng tên 9 môn đã học, tên 10 môn còn lại, ngày học – ngày thi – điểm; trả lời khớp hợp đồng; nêu lý do chọn Đan Mạch.',
       before: ['Đọc Đề cương Buổi 2 và 6 ảnh đề phỏng vấn thật.', 'Để sẵn bảng điểm và hợp đồng: giờ làm, lương, ngày nghỉ, địa chỉ trang trại.', 'Nộp xong BTVN Buổi 1.'],
-      web: [['#m-4', 'Chủ đề 4 – Hợp đồng thực tập & trang trại (20 câu)'], ['#m-6', 'Chủ đề 6 – Vì sao Đan Mạch (10 câu)'], ['#bank-D', '68 câu – D. Chương trình, học kỳ, mốc thời gian'], ['#bank-E', '68 câu – E. Thi cử & điểm số'], ['#bank-F', '68 câu – F. Nội dung môn học'], ['#grammar', 'Ngữ pháp: Past Simple · Have to/Must · Can · Because/So/But'], ['#vocab', 'Từ vựng: Transcript and contract · Daily farm work · The 9 main subjects']],
+      web: [['#set-m43', 'Số 1 · Luyện nói 9 môn – File 43 câu'], ['#set-c22', 'Số 1 · File 22 câu chuyên môn, hợp đồng, động lực'], ['#set-t68', 'Số 2 · Bộ Test 2026 – File 68 câu'], ['#set-f70', 'Số 2 · Bộ đầy đủ – File 70 câu'], ['#profile', 'Số 3 · Hồ sơ của em – điền số liệu thật'], ['#m-4', 'Số 4 · Chủ đề 4 – Hợp đồng thực tập & trang trại (20 câu)'], ['#m-6', 'Số 4 · Chủ đề 6 – Vì sao Đan Mạch (10 câu)'], ['#bank-D', 'Số 4 · 68 câu trường – D. Chương trình & mốc thời gian'], ['#bank-E', 'Số 4 · 68 câu trường – E. Thi cử & điểm số'], ['#bank-F', 'Số 4 · 68 câu trường – F. Nội dung môn học']],
       hw: [
-        "Chủ đề 4 – Hợp đồng & trang trại (20 câu): Giờ làm, lương, ngày nghỉ, tên chủ trại khớp hợp đồng; ghi âm từng câu",
-        "Chủ đề 6 – Vì sao Đan Mạch (10 câu): Chế độ \"Tự trả lời\", ghi âm, so với câu mẫu",
-        "68 câu trường – mục D, E, F: Thuộc tên 9 môn đã học + 10 môn còn lại, ngày học xong, ngày thi, điểm từng môn",
-        "Chủ đề 5 – 9 môn: phần mở đầu: Mỗi môn trả lời được: tên môn, học khi nào, điểm, học được gì",
-        "Từ vựng + Ngữ pháp: Thẻ ghi nhớ: The 9 main subjects, Transcript and contract, Daily farm work, Numbers, dates and grades · Bài luyện Past Simple, Have to/Must, Because/So/But"
+        "Luyện nói 9 môn – quay video: File 43 câu + file 22 câu chuyên môn, hợp đồng, động lực (mục Bộ câu hỏi BTVN)",
+        "Bộ Test 2026 + Bộ đầy đủ: File 68 câu + file 70 câu: tự hỏi – tự trả lời, quay video",
+        "Điền số liệu thật: Điểm, ngày bắt đầu – kết thúc từng môn · số môn đã học / còn lại · tên 10 môn còn lại",
+        "Luyện trên web + ghi âm: Chủ đề 4 (hợp đồng) · Chủ đề 6 · 68 câu mục D–F",
+        "Quizlet Buổi 1 & 2: Học hết thẻ → Kiểm tra → chụp kết quả"
       ],
-      submit: 'Gửi cô qua Zalo: file ghi âm 5 câu hợp đồng + tên 9 môn và 10 môn còn lại + ảnh chụp trang Tiến độ.'
+      submit: 'Ghi âm trên web → bấm 📤 Gửi cô. Gửi cô qua Zalo: video luyện nói + ảnh kết quả Quizlet + ảnh chụp trang Tiến độ. Lưu ý: thuộc và đánh vần đúng tên 9 môn chính; số giờ, lương, ngày nghỉ khớp hợp đồng.'
     },
     {
       n: 3, title: 'Câu hỏi khó + 9 môn chuyên sâu (63 câu)',
@@ -52,13 +52,13 @@ window.COURSE = {
       n: 4, title: 'Mock interview toàn phần & chấm điểm',
       goal: 'Làm bài phỏng vấn thử 25 câu như thật; biết câu nào cần sửa và luyện đến khi đạt.',
       before: ['Không có tài liệu mới – ôn lại Buổi 1–3.', 'Bật camera, ngồi nơi yên tĩnh, đủ sáng, cắm sạc.', 'Thử micro: vào Phỏng vấn thử, làm 2–3 câu.'],
-      web: [['#test', 'Bài kiểm tra theo mã đề (cô đọc mã + PIN trên lớp)'], ['#practice', 'Phỏng vấn thử ngẫu nhiên'], ['#m-8', 'Chủ đề 8 – Kế hoạch tương lai (8 câu)'], ['#report', 'Tiến độ – câu đã đánh dấu ★']],
+      web: [['#test', 'Bài kiểm tra theo mã đề (cô đọc mã + PIN trên lớp)'], ['#practice', 'Phỏng vấn thử ngẫu nhiên'], ['#m-8', 'Chủ đề 8 – Kế hoạch tương lai (8 câu)'], ['#set-pv', 'Đề PV thật 2026 – tổng hợp 277 câu'], ['#report', 'Tiến độ – câu đã đánh dấu ★']],
       hw: [
         "Sửa lỗi sau Mock: Mở lại các câu cô chữa chưa đạt, ghi âm lại câu đã sửa, đánh dấu ★",
         "Phỏng vấn thử ngẫu nhiên – 2 lượt/ngày: Mở camera, không nhìn giấy, tự chấm; đến ngày phỏng vấn",
         "Bài kiểm tra theo mã đề: Nhắn cô xin mã đề + PIN, làm 25 câu, bài tự gửi về cô chấm",
         "Chủ đề 8 – Kế hoạch tương lai (8 câu): Ghi âm, nói rõ sẽ quay về Việt Nam sau thực tập",
-        "Ôn tổng trên web: Tiến độ: luyện hết câu còn thiếu ở 8 chủ đề · Từ vựng: Challenges and future plans, Survival phrases"
+        "Ôn tổng trên web: Đề PV thật 2026 (277 câu) · Tiến độ: luyện hết câu còn thiếu ở 8 chủ đề · Từ vựng: Challenges and future plans, Survival phrases"
       ],
       submit: 'Gửi cô qua Zalo: file ghi âm các câu đã sửa + ảnh chụp trang Tiến độ. Có lịch phỏng vấn thì báo cô ngay.'
     }

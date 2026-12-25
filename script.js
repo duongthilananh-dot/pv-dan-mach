@@ -7,8 +7,8 @@
 
   /* ---------- Lưu tiến độ ---------- */
   function load() {
-    try { return Object.assign({ profile: {}, done: {}, fav: {}, ans: {}, vLearn: {}, vFav: {}, sessions: 0, mocks: [], tests: [], hw: {}, b68: {}, cur: 1 }, JSON.parse(localStorage.getItem(KEY) || '{}')); }
-    catch (e) { return { profile: {}, done: {}, fav: {}, ans: {}, vLearn: {}, vFav: {}, sessions: 0, mocks: [], tests: [], hw: {}, b68: {}, cur: 1 }; }
+    try { return Object.assign({ profile: {}, done: {}, fav: {}, ans: {}, vLearn: {}, vFav: {}, sessions: 0, mocks: [], tests: [], hw: {}, b68: {}, sets: {}, cur: 1 }, JSON.parse(localStorage.getItem(KEY) || '{}')); }
+    catch (e) { return { profile: {}, done: {}, fav: {}, ans: {}, vLearn: {}, vFav: {}, sessions: 0, mocks: [], tests: [], hw: {}, b68: {}, sets: {}, cur: 1 }; }
   }
   let S = load();
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }
@@ -100,7 +100,7 @@
     const h = (location.hash || '#home').slice(1);
     const [page, arg] = h.split('-');
     document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + page || (page === 'm' && a.getAttribute('href') === '#modules') || (page === 'q' && a.getAttribute('href') === '#modules') || (page === 'test' && a.getAttribute('href') === '#mock') || (page === 'practice' && a.getAttribute('href') === '#mock')));
-    const P = { home, course, bank: () => bank(arg), modules, m: () => moduleView(+arg), q: () => qView(+arg), mock, practice, test, vocab, grammar, profile, report }[page] || home;
+    const P = { home, course, bank: () => bank(arg), set: () => arg ? setView(arg) : setsHome(), modules, m: () => moduleView(+arg), q: () => qView(+arg), mock, practice, test, vocab, grammar, profile, report }[page] || home;
     P();
     window.scrollTo(0, 0);
     app.focus({ preventScroll: true });
@@ -225,6 +225,38 @@
     app.querySelectorAll('[data-ok]').forEach(b => b.onclick = () => { if (!S.b68[b.dataset.ok]) trackDone(); S.b68[b.dataset.ok] = 1; save(); b.textContent = '✓ Đã luyện'; });
     const recs = [];
     app.querySelectorAll('details.b68').forEach(d => d.addEventListener('toggle', () => { const box = d.querySelector('[data-recn]'); if (d.open && !box.dataset.ready) { box.dataset.ready = 1; box.dataset.name = '68cau_' + d.dataset.n; box.dataset.label = '68 câu – câu ' + d.dataset.n + ': ' + (BANK68.find(x => String(x.n) === d.dataset.n) || {}).en; const r = recorderUI(box); if (r) recs.push(r); } }));
+    cleanup = () => recs.forEach(r => r.stop());
+  }
+
+  /* ---------- Bộ câu hỏi theo BTVN (File 43 · 22 · 68 · 70 câu) ---------- */
+  const escB = x => esc(x).replace(/&lt;(\/?)b&gt;/g, '<$1b>');
+  const setDone = st => st.items.filter((_, i) => S.sets[st.k + ':' + i]).length;
+  function setsHome() {
+    const L = window.SETS || [];
+    app.innerHTML = `<h1>Bộ câu hỏi BTVN</h1><p class="lead">Đúng các file trong ảnh BTVN. Mỗi câu: nghe câu hỏi, tự trả lời, ghi âm, 📤 Gửi cô, rồi mới xem câu trả lời mẫu.</p>
+    <div class="grid">${L.map(st => `<a class="card" href="#set-${st.k}"><span class="n">BTVN · SỐ ${esc(st.no)}</span><h3>${esc(st.title)}</h3><small>${esc(st.sub)} · ${setDone(st)}/${st.items.length} câu đã luyện</small><div class="bar"><i style="width:${pct(setDone(st), st.items.length)}%"></i></div></a>`).join('')}</div>
+    <div class="note">Câu trả lời mẫu có chỗ "……": em điền <b>số liệu thật</b> của em (điểm, ngày bắt đầu – kết thúc từng môn, số môn đã học / còn lại, tên 10 môn còn lại) vào ô viết câu trả lời.</div>`;
+  }
+  function setView(k) {
+    const st = (window.SETS || []).find(x => x.k === k);
+    if (!st) return setsHome();
+    let last = '';
+    app.innerHTML = `<p><a href="#set">← Bộ câu hỏi BTVN</a></p><h1>${esc(st.title)}</h1><p class="lead">${esc(st.sub)} · Đã luyện ${setDone(st)}/${st.items.length} câu</p>
+      <div class="note">Bấm vào câu → <b>🔊 Nghe</b> → tự trả lời to, <b>● Ghi âm</b> → <b>📤 Gửi cô</b> → bấm <b>👁 Xem mẫu</b> để so sánh. Không nhìn giấy, nhìn camera.</div>
+      <div class="list">${st.items.map((q, i) => { let head = ''; if (q.g && q.g !== last) { last = q.g; head = `<h2>${esc(q.g)}</h2>`; } const id = st.k + ':' + i;
+        return head + `<details class="b68" data-i="${i}"><summary><span class="num">${i + 1}</span><span>${esc(q.q)}${q.qv ? `<small>${esc(q.qv)}</small>` : ''}</span><span class="tags">${S.sets[id] ? '<span class="pill ok">✓</span>' : ''}</span></summary>
+        <div class="b68body"><div class="row"><button class="btn s n" data-say="${esc(q.q)}">🔊 Nghe câu hỏi</button><button class="btn s" data-slow="${esc(q.q)}">🐢 Nghe chậm</button><button class="btn s" data-show="${i}">👁 Xem mẫu</button></div>
+        <div class="rec" data-reci="${i}"></div>
+        <div class="model hide" data-model="${i}"><p><b>${escB(q.en)}</b></p><p style="color:#4a5068">${escB(q.vi)}</p>${q.t ? `<div class="warn"><b>Lưu ý:</b> ${escB(q.t)}</div>` : ''}</div>
+        <textarea data-sa="${i}" placeholder="Viết câu trả lời thật của em, điền số liệu thật…">${esc(S.ans['s' + id] || '')}</textarea>
+        <p><button class="btn s p" data-sok="${i}">${S.sets[id] ? '✓ Đã luyện' : 'Đánh dấu đã luyện'}</button></p></div></details>`; }).join('')}</div>`;
+    app.querySelectorAll('[data-say]').forEach(b => b.onclick = () => AUDIO.speak(b.dataset.say, 0.9));
+    app.querySelectorAll('[data-slow]').forEach(b => b.onclick = () => AUDIO.speak(b.dataset.slow, 0.65));
+    app.querySelectorAll('[data-show]').forEach(b => b.onclick = () => { const m = app.querySelector(`[data-model="${b.dataset.show}"]`); m.classList.toggle('hide'); b.textContent = m.classList.contains('hide') ? '👁 Xem mẫu' : '🙈 Ẩn mẫu'; });
+    app.querySelectorAll('[data-sa]').forEach(t => t.oninput = () => { S.ans['s' + st.k + ':' + t.dataset.sa] = t.value; save(); });
+    app.querySelectorAll('[data-sok]').forEach(b => b.onclick = () => { const id = st.k + ':' + b.dataset.sok; if (!S.sets[id]) trackDone(); S.sets[id] = 1; save(); b.textContent = '✓ Đã luyện'; });
+    const recs = [];
+    app.querySelectorAll('details.b68').forEach(d => d.addEventListener('toggle', () => { const box = d.querySelector('[data-reci]'); if (d.open && !box.dataset.ready) { box.dataset.ready = 1; const i = +d.dataset.i; box.dataset.name = st.k + '_cau_' + (i + 1); box.dataset.label = st.title + ' – câu ' + (i + 1) + ': ' + st.items[i].q; const r = recorderUI(box); if (r) recs.push(r); } }));
     cleanup = () => recs.forEach(r => r.stop());
   }
 
@@ -562,6 +594,7 @@
     app.innerHTML = `<h1>Tiến độ luyện tập</h1>
       <div class="stats"><div class="stat"><b>${d}/${Q.length}</b>câu đã luyện</div><div class="stat"><b>${Q.length - d}</b>câu còn lại</div><div class="stat"><b>${Object.keys(S.vLearn).length}/${VOCAB.length}</b>từ đã thuộc</div><div class="stat"><b>${Object.keys(S.b68 || {}).length}/68</b>câu trường đã luyện</div><div class="stat"><b>${Object.keys(S.ans).filter(k => S.ans[k] && S.ans[k].trim()).length}</b>câu trả lời đã viết</div><div class="stat"><b>${S.mocks.length}</b>lượt phỏng vấn thử</div><div class="stat"><b>${S.tests.length}</b>bài kiểm tra</div></div>
       <h2>68 câu trường, học online &amp; thi cử</h2>${Object.keys(BANK68_SECTIONS).map(s => { const a = BANK68.filter(q => q.s === s), k = a.filter(q => (S.b68 || {})[q.n]).length; return `<div style="margin:10px 0"><div class="row" style="justify-content:space-between"><a href="#bank-${s}"><b>${s}. ${esc(BANK68_SECTIONS[s])}</b></a><span>${k}/${a.length}</span></div><div class="bar"><i style="width:${pct(k, a.length)}%"></i></div></div>`; }).join('')}
+      <h2>Bộ câu hỏi BTVN</h2>${(window.SETS || []).map(st => { const k = setDone(st); return `<div style="margin:10px 0"><div class="row" style="justify-content:space-between"><a href="#set-${st.k}"><b>${esc(st.title)}</b></a><span>${k}/${st.items.length}</span></div><div class="bar"><i style="width:${pct(k, st.items.length)}%"></i></div></div>`; }).join('')}
       <h2>Bài tập về nhà (Lộ trình 4 buổi)</h2>${COURSE.sessions.map(s => { const k = s.hw.filter((_, i) => (S.hw || {})['s-' + s.n + '-' + i]).length; return `<div style="margin:10px 0"><div class="row" style="justify-content:space-between"><a href="#course"><b>Buổi ${s.n}. ${esc(s.title)}</b></a><span>${k}/${s.hw.length} việc</span></div><div class="bar"><i style="width:${pct(k, s.hw.length)}%"></i></div></div>`; }).join('')}
       <div class="note">Tiến độ, câu trả lời đã viết và các ô đã tích được lưu trên <b>trình duyệt của máy này</b>. File ghi âm <b>không được lưu</b> khi tải lại trang – ghi xong bấm <b>Tải file ghi âm</b> để giữ lại và gửi cô.</div>
       <h2>Theo chủ đề (163 câu)</h2>${MODS.map(m => { const a = modQ(m.id), k = doneCount(a); return `<div style="margin:10px 0"><div class="row" style="justify-content:space-between"><b>${m.id}. ${esc(m.vi)}</b><span>${k}/${a.length}</span></div><div class="bar"><i style="width:${pct(k, a.length)}%"></i></div></div>`; }).join('')}
@@ -569,7 +602,7 @@
       ${S.tests.length ? `<h2>Bài kiểm tra đã nộp</h2><div class="scroll"><table><tr><th>Thời gian</th><th>Đề</th><th>Thời lượng</th><th>Rời trang</th></tr>${S.tests.slice().reverse().map(m => `<tr><td>${m.date}</td><td>${m.code}</td><td>${mmss(m.dur)}</td><td>${m.leaves}</td></tr>`).join('')}</table></div>` : ''}
       <h2>Câu đã đánh dấu ★</h2>${Object.keys(S.fav).length ? `<div class="list">${Object.keys(S.fav).map(id => byId[id] ? `<a class="li" href="#q-${id}"><span class="num">${id}</span><span>${esc(byId[id].en)}</span><span></span></a>` : '').join('')}</div>` : '<p>Chưa có.</p>'}
       <p style="margin-top:20px" class="row"><button class="btn" id="reset">Xóa toàn bộ tiến độ</button><button class="btn" onclick="dkLogout()">Đăng xuất</button></p>`;
-    $('#reset').onclick = () => { if (confirm('Xóa toàn bộ tiến độ luyện tập (giữ Hồ sơ của em)?')) { S = Object.assign(load(), { done: {}, fav: {}, ans: {}, vLearn: {}, vFav: {}, sessions: 0, mocks: [], tests: [] }); save(); report(); } };
+    $('#reset').onclick = () => { if (confirm('Xóa toàn bộ tiến độ luyện tập (giữ Hồ sơ của em)?')) { S = Object.assign(load(), { done: {}, fav: {}, sets: {}, ans: {}, vLearn: {}, vFav: {}, sessions: 0, mocks: [], tests: [] }); save(); report(); } };
   }
 
   /* ---------- Đăng nhập: chỉ tài khoản cô cấp trong Google Sheet mới vào được ---------- */
