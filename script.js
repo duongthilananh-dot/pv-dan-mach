@@ -96,6 +96,7 @@
   function route() {
     if (cleanup) { cleanup(); cleanup = null; }
     AUDIO.stopSpeak();
+    if (window.dkAuthGuard && !window.dkAuthGuard()) return;
     const h = (location.hash || '#home').slice(1);
     const [page, arg] = h.split('-');
     document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + page || (page === 'm' && a.getAttribute('href') === '#modules') || (page === 'q' && a.getAttribute('href') === '#modules') || (page === 'test' && a.getAttribute('href') === '#mock') || (page === 'practice' && a.getAttribute('href') === '#mock')));
@@ -616,7 +617,27 @@
     };
   }
 
-  window.dkLogout = () => { localStorage.removeItem(AKEY); location.hash = '#home'; loginView(); };
+  /* Chặn khi đã đăng xuất + kiểm tra lại tài khoản (bị khóa thì thoát ngay) */
+  let lastCheck = Date.now();
+  function kick(msg) { localStorage.removeItem(AKEY); if (cleanup) { cleanup(); cleanup = null; } loginView(msg); }
+  function recheck(force) {
+    if (!CONFIG.SHEET_URL) return;
+    let a = null; try { a = JSON.parse(localStorage.getItem(AKEY) || 'null'); } catch (e) { }
+    if (!a) { kick(); return; }
+    if (!force && Date.now() - lastCheck < 60000) return;
+    lastCheck = Date.now();
+    verify(a.u, a.p).then(r => { if (!r.ok) kick(r.msg); else a.t = Date.now(), localStorage.setItem(AKEY, JSON.stringify(a)); }).catch(() => { });
+  }
+  window.dkAuthGuard = () => {
+    if (!CONFIG.SHEET_URL) return true;
+    if (!localStorage.getItem(AKEY)) { kick(); return false; }
+    recheck(false); return true;
+  };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') recheck(true); });
+  addEventListener('focus', () => recheck(false));
+  setInterval(() => recheck(true), 5 * 60000);
+  addEventListener('storage', e => { if (e.key === AKEY && !e.newValue) kick(); });
+  window.dkLogout = () => { kick(); if (location.hash && location.hash !== '#home') history.replaceState(null, '', location.pathname + location.search); };
   if (!CONFIG.SHEET_URL) start();
   else {
     let a = null; try { a = JSON.parse(localStorage.getItem(AKEY) || 'null'); } catch (e) { }
@@ -627,7 +648,7 @@
       verify(a.u, a.p).then(r => {
         if (r.ok) { applyAuth(r, a.u, a.p); start(); }
         else { localStorage.removeItem(AKEY); loginView(r.msg); }
-      }).catch(() => { if (Date.now() - (a.t || 0) < 7 * 864e5) start(); else loginView('Không kết nối được. Kiểm tra mạng rồi thử lại.'); });
+      }).catch(() => { if (Date.now() - (a.t || 0) < 864e5) start(); else loginView('Không kết nối được. Kiểm tra mạng rồi thử lại.'); });
     }
   }
 })();
